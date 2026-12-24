@@ -112,14 +112,15 @@ function VillageController:build()
 	-- the chalk drawing on the wall: its own art in both realities, because the
 	-- Forgotten version has a figure scratched out and the Remembered one does
 	-- not. The dialogue points at that difference, so the art has to show it.
-	self.drawingWarm = stage:image(id["env:drawing-remembered"], Layout.drawing.x, Layout.drawing.y, Layout.drawing.width, Layout.drawing.height, 6)
-	self.drawingCold = stage:image(id["env:drawing-forgotten"], Layout.drawing.x, Layout.drawing.y, Layout.drawing.width, Layout.drawing.height, 6)
-	if id["env:drawing-remembered"] == "" then
-		self.drawingWarm.Visible = false
+	local d = Layout.drawing
+	local function drawingImage(key: string): ImageLabel?
+		if id[key] == "" then
+			return nil -- not uploaded yet: draw nothing rather than a blank frame
+		end
+		return stage:image(id[key], d.x, d.y, d.width, d.height, 6)
 	end
-	if id["env:drawing-forgotten"] == "" then
-		self.drawingCold.Visible = false
-	end
+	self.drawingWarm = drawingImage("env:drawing-remembered")
+	self.drawingCold = drawingImage("env:drawing-forgotten")
 
 	-- the player: two sheets, exactly like the browser - a walk cycle while
 	-- moving and a breathing idle when standing still
@@ -361,11 +362,11 @@ function VillageController:render(dt: number)
 	local drawingShown = Layout.drawing.x - cam > -80 and Layout.drawing.x - cam < Config.VW + 80
 	if self.drawingWarm then
 		self.drawingWarm.Position = UDim2.fromOffset(stage:s(Layout.drawing.x - cam), stage:s(Layout.drawing.y))
-		self.drawingWarm.Visible = drawingShown and remembered and id["env:drawing-remembered"] ~= ""
+		self.drawingWarm.Visible = drawingShown and remembered
 	end
 	if self.drawingCold then
 		self.drawingCold.Position = UDim2.fromOffset(stage:s(Layout.drawing.x - cam), stage:s(Layout.drawing.y))
-		self.drawingCold.Visible = drawingShown and not remembered and id["env:drawing-forgotten"] ~= ""
+		self.drawingCold.Visible = drawingShown and not remembered
 	end
 
 	-- the player
