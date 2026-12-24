@@ -115,6 +115,10 @@ in the Rojo project for the same reason: this build does not need world streamin
    description — see `docs/ASSET_LICENSES.md`.
 5. Sync with Rojo and run.
 
+The step-by-step version of steps 3 to 5, including which keys the ids belong in
+and how to tell a missing upload from a bug, is in `docs/STATUS.md` under
+"Roblox setup: uploading the sprite sheets".
+
 Until step 3 is done the image ids are empty strings. Every loader checks for an
 empty id and draws nothing, which is deliberate: a missing upload must look like a
 missing piece, never like a placeholder that could be mistaken for finished art.

@@ -70,6 +70,93 @@ as unproven.
   `AssetIds.images`. Until then the loaders return empty ids and the code draws
   nothing on purpose, so an un-uploaded asset looks missing rather than broken.
 
+## Roblox setup: uploading the sprite sheets
+
+Everything in `Roblox/` is blocked on one manual step that cannot be automated
+from this repository: Roblox image ids can only be created by uploading the PNGs
+to an account or group. The code ships with every id empty on purpose, so an
+upload that has not happened looks like a missing piece rather than a broken
+sprite.
+
+These steps have not been run here — there is no Studio in this environment — so
+treat the exact menu names as a guide and follow what your Studio build shows.
+
+### Before uploading
+
+1. Decide which account or group owns the experience. Roblox assets must be owned
+   by the same account or group that owns the place, or the images will fail to
+   load inside it. Uploading to a personal account and using the ids in a group
+   place is the most common cause of "image does not appear".
+2. Build the assets first: `python3 Tools/build_assets.py`. This writes every PNG
+   in `Assets/sprites/` and refreshes `Assets/manifest.json`, which is the source
+   of truth for frame sizes.
+3. Do not rename or re-export files by hand. A sheet re-saved through an editor
+   can change its pixel size, and a sheet whose size no longer matches
+   `AssetIds.sheets` is what produces "sliced" sprites at runtime.
+
+### Upload the sheets
+
+In Studio, open **View → Asset Manager**, select the **Images** folder for the
+place's owner, and bulk-upload the six frame sheets and the single lighthouse
+frame from `Assets/sprites/player/`, `Assets/sprites/child-walk*.png` and
+`Assets/sprites/props/`. The same flow works from the Creator Dashboard's asset
+upload for the owning account or group.
+
+| Asset key | File | Frame size | Frames | FPS |
+| --- | --- | --- | --- | --- |
+| `playerIdle` | `sprites/player/idle.png` | 39x52 | 4 | 6 |
+| `playerWalk` | `sprites/player/walk.png` | 39x52 | 6 | 11 |
+| `playerIdleLeft` | `sprites/player/idle-left.png` | 39x52 | 4 | 6 |
+| `playerWalkLeft` | `sprites/player/walk-left.png` | 39x52 | 6 | 11 |
+| `childWalk` | `sprites/child-walk.png` | 22x26 | 6 | 10 |
+| `childWalkDusk` | `sprites/child-walk-dusk.png` | 22x26 | 6 | 10 |
+| `lighthouse` | `sprites/props/lighthouse.png` | 22x62 | 1 | 1 |
+
+The left-facing pairs are not duplicates to skip: Roblox cannot mirror an
+ImageLabel, so the mirrored sheets are the only way the player can face left.
+
+Then upload the environment images the same way — sky, the two city layers,
+ground, grass, tree, the three houses, the props, and the two colourways of the
+chalk drawing. They are listed with their real pixel sizes in
+`ReplicatedStorage/LastLight/AssetSizes.lua`, which is generated from
+`Assets/manifest.json` and is what the layout uses to stand each image on its
+baseline.
+
+### Paste the ids
+
+Paste each id into `Roblox/src/ReplicatedStorage/LastLight/AssetIds.lua` in the
+matching key, in the form `rbxassetid://1234567890`:
+
+- Frame sheets use their plain key: `playerWalk`, `childWalk`, `lighthouse`.
+- Environment art uses the `env:` prefix: `env:sky`, `env:house-b`,
+  `env:drawing-remembered`, `env:drawing-forgotten`.
+
+Two things to get right, because both fail quietly:
+
+- Use the **image** asset id, not a decal id. If you upload a PNG as a decal you
+  get a different id, and `ImageLabel.Image` will not render it.
+- Check the uploaded image kept its original pixel size. Roblox may resample very
+  large uploads; none of the sheets here are near that limit, but a resampled
+  sheet breaks frame slicing.
+
+Audio is the same procedure for `AssetIds.sounds`. The music track's licence
+requires attribution, so keep the credit in the experience description as well as
+in the in-game credits screen — see `docs/ASSET_LICENSES.md`.
+
+### Verify the upload worked
+
+1. Sync with Rojo and press Play in Studio.
+2. Every image that loaded will be visible; anything with a missing or wrong id
+   draws nothing at all. A blank frame therefore means "not uploaded / wrong key",
+   not a script error — check `AssetIds.lua` before debugging the controllers.
+3. Walk the player left and right and confirm both facing sheets animate. If one
+   direction shows a still frame, its mirrored sheet id is missing.
+4. Watch the children in the opening: they should run a six-frame cycle, not slide
+   as a still image.
+
+Only after this pass, and after the scene actually renders, should anything in
+`Roblox/` move from "written but not verified" into the finished list above.
+
 ## Not started
 
 - The child drawing scene (the flashback where the drawing is made).
