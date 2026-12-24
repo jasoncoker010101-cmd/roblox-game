@@ -1,63 +1,67 @@
-# THE LAST LIGHT — Art Assets
+# THE LAST LIGHT — art assets
 
-This folder tracks approved, artist-made pixel-art resources for the Roblox project.
+Everything the game draws to the screen comes from this folder, and everything
+here is either a licensed artist's work or original art made for this project.
 
-## Rules
+The rules this folder is held to: no AI-generated artwork, no AI images with a
+pixel filter, no smooth gradients pretending to be pixel art, no mixed packs left
+at their native palettes, and no geometric placeholders shipped as final art.
 
-- No AI-generated artwork or AI-made pixel-art mockups.
-- Prefer CC0 1.0 assets that explicitly permit commercial use and modification.
-- Keep each asset pack's original license/source information alongside the files when downloaded.
-- Do not mix packs blindly: check pixel scale, palette, perspective, and animation style before using them together.
-- These are source assets, not Roblox-ready sprites automatically. They still need importing, slicing, and testing in Studio.
+## Structure
 
-## Verified CC0 candidates
+```
+Assets/
+  source/       the original downloaded archives, kept verbatim and never edited
+  sprites/      the built sprites the game actually loads
+    env/        sky, city layers, ground, grass, houses, props
+    player/     the player's idle and walk sheets, plus baked left-facing mirrors
+    props/      the lighthouse, and the two colourways of the chalk drawing
+  audio/        the music loop and the lantern cue
+  fonts/        Silkscreen webfont files
+  licenses/     the licence texts and readme notes that shipped with the packs
+  manifest.json GENERATED - sheets, env layers and real pixel sizes
+```
 
-### Player movement prototype — Pixel Art Platformer Character
-- Creator: pixelgearz
-- Source: https://pixelgearz.itch.io/pixel-art-platformer-character
-- License: CC0 1.0 Universal; commercial use and modification permitted; attribution optional.
-- Creator states no generative AI was used.
-- Listed animations: idle (4 frames), run (5), jump (1), fall (1), wallslide (4), climb (2), dash (1), hit (7), death (1).
-- Download listed by creator: `Platformer Character.zip` (5.2 kB).
-- Status: approved as a temporary movement prototype only. It is a 16px character and is not the final designed protagonist.
+`Assets/source/` is the record of what was actually downloaded, so any built
+sprite can be traced back to the file it came from.
 
-### Forest environment — FREE Pixel Art Woods Tileset and Background
-- Creator: karsiori
-- Source: https://karsiori.itch.io/woods-tileset-and-background
-- License: CC0 1.0 Universal; commercial use and modification permitted; attribution optional.
-- Creator states no generative AI was used.
-- Listed contents: seven 512x288 background layers, 86 32x32 tiles, and 16 decorative elements.
-- Download listed by creator: `Pixel Art Tiles and Backgrounds - Woods.zip` (111 kB).
-- Status: approved candidate for forest prototyping; palette/style compatibility still needs an in-game check.
+## How sprites are built
 
-### Dark forest environment — Dark Forest Platform Pack
-- Creator: Atari Boy
-- Source: https://atari-boy.itch.io/dark-forest-platform-pack
-- License: CC0 1.0 Universal; commercial use and modification permitted; attribution optional.
-- Creator states no generative AI was used.
-- Listed contents: 16x16 tileset, three backgrounds, animated chest (six frames/states), and a cut-sign animation.
-- Download listed by creator: `Dark Forest Tileset.zip` (222 kB).
-- Status: approved candidate for a separate dark-forest prototype. Its 16x16 scale differs from the 32x32 woods pack, so do not combine until scale and palette are reconciled.
+Nothing in `sprites/` is hand-edited. `Tools/build_assets.py` builds all of it
+from `source/` and writes `manifest.json` at the same time:
 
-## Still required — custom original art
+- `dusk_grade()` and `dusk_silhouette()` fold every pack into the one evening
+  palette the game uses, so three different artists' work reads as one world.
+- The parallax city is drawn once, hazed at the top and dissolved at its right
+  edge; a separate mirrored strip (`env/city-tile.png`) exists because the raw
+  layer does not repeat cleanly and showed a hard vertical seam when the street
+  scrolled.
+- The lighthouse is assembled from Gothicvania tiles (`Tools/build_lighthouse.py`).
+- The children's walk set is repacked into uniform cells and baked in a dusk
+  colourway for the opening scene.
+- Left-facing copies of the player sheets are baked by mirroring each frame,
+  because Roblox cannot flip an ImageLabel.
+- The child's chalk drawing is authored pixel by pixel here, in two colourways.
 
-The following should be commissioned or drawn as original artist-made pixel art, with written permission or CC0/public-domain licensing before inclusion:
+Run `python3 Tools/build_assets.py` after changing anything in `source/`, then
+`python3 Tools/gen_asset_sizes.py` so the Roblox layout gets the new sizes.
 
-- Final protagonist with full-body idle, walk, run, jump, fall, land, climb, interact, lantern-use, and sit animations.
-- The child character: sitting/drawing loop, drawing-hand movement, subtle idle/head movement, and humming pose/loop.
-- NPCs, creatures, props, lantern effects, reality-shift effects, UI icons, and region-specific tiles.
-- Matching tilesets and backgrounds for the village, archives, coast, and city.
+## Provenance and licensing
 
-No custom character or child animation is represented as already included.
+Sources, licences, what was changed, and which attribution is required are
+recorded per asset in `docs/ASSET_LICENSES.md`. The short version:
 
-## Import checklist
+| Asset | Creator | Licence | Attribution |
+| --- | --- | --- | --- |
+| Gothicvania Town | Luis Zuno (ansimuz) | CC0 1.0 | not required, credited anyway |
+| Country Side Platform | ansimuz | CC0 1.0 | not required, credited anyway |
+| Forest Boy | patvanmackelberg | CC0 1.0 | not required, credited anyway |
+| Silkscreen | Jason Kottke | SIL OFL 1.1 | licence retained in `licenses/` |
+| rpg_village02 | Pascal Belisle | free use with credit | required, credited in game |
+| Chalk drawing | original, this project | project's own | n/a |
 
-1. Download each pack from its creator page.
-2. Keep the original ZIP and license/readme in the project archive.
-3. Extract PNGs without recompressing them.
-4. Inspect frame dimensions and sprite-sheet layout before slicing.
-5. Import into Roblox Studio and preserve crisp pixels (avoid smoothing/resampling).
-6. Test animation timing, transparency, and visual scale in the actual camera.
-7. Record the final asset filename and source/license in this file before shipping.
-
-**Important:** this repository entry records verified sources and intended use. The original ZIP/PNG binaries have not yet been downloaded or committed here.
+Every adopted asset was checked for its actual licence, commercial-use and
+modification permissions, redistribution permission, required attribution, and
+the real contents of its sprite sheet — frame counts and cell sizes verified
+against the files, not against a description. Keep doing that; a pack that looks
+CC0 in a search result is not evidence.

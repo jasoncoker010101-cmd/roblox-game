@@ -1,0 +1,168 @@
+{
+  "meta": {
+    "name": "THE LAST LIGHT",
+    "internalWidth": 480,
+    "internalHeight": 270,
+    "pixelScale": 1,
+    "paletteNote": "dusk silhouette look; all packs folded into one evening palette by Tools/build_assets.py"
+  },
+  "sheets": {
+    "playerIdleLeft": {
+      "image": "sprites/player/idle-left.png",
+      "frameWidth": 39,
+      "frameHeight": 52,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "note": "mirror of playerIdle for Roblox, which cannot flip an ImageLabel"
+    },
+    "playerWalkLeft": {
+      "image": "sprites/player/walk-left.png",
+      "frameWidth": 39,
+      "frameHeight": 52,
+      "frames": 6,
+      "fps": 11,
+      "loop": true,
+      "note": "mirror of playerWalk for Roblox, which cannot flip an ImageLabel"
+    },
+    "playerIdle": {
+      "image": "sprites/player/idle.png",
+      "frameWidth": 39,
+      "frameHeight": 52,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "note": "Hat Man idle, ansimuz Gothicvania Town (CC0)"
+    },
+    "playerWalk": {
+      "image": "sprites/player/walk.png",
+      "frameWidth": 39,
+      "frameHeight": 52,
+      "frames": 6,
+      "fps": 11,
+      "loop": true,
+      "note": "Hat Man walk, ansimuz Gothicvania Town (CC0)"
+    },
+    "childWalk": {
+      "image": "sprites/child-walk.png",
+      "frameWidth": 22,
+      "frameHeight": 26,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "note": "Forest Boy by patvanmackelberg (CC0), walk cycle repacked into uniform cells"
+    },
+    "childWalkDusk": {
+      "image": "sprites/child-walk-dusk.png",
+      "frameWidth": 22,
+      "frameHeight": 26,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "note": "green-lit set blended into the dusk palette; used in the opening scene"
+    },
+    "lighthouse": {
+      "image": "sprites/props/lighthouse.png",
+      "frameWidth": 22,
+      "frameHeight": 62,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "note": "assembled from ansimuz Gothicvania Town tiles, see build_lighthouse.py"
+    }
+  },
+  "env": {
+    "sky": "sprites/env/sky.png",
+    "city": "sprites/env/city.png",
+    "cityFar": "sprites/env/city-far.png",
+    "cityTile": "sprites/env/city-tile.png",
+    "ground": "sprites/env/ground.png",
+    "tree": "sprites/env/tree-dusk.png",
+    "grass": "sprites/env/grass-dusk.png",
+    "house-a": "sprites/env/house-a.png",
+    "house-b": "sprites/env/house-b.png",
+    "house-c": "sprites/env/house-c.png",
+    "barrel": "sprites/env/barrel.png",
+    "crate": "sprites/env/crate.png",
+    "sign": "sprites/env/sign.png",
+    "street-lamp": "sprites/env/street-lamp.png",
+    "wagon": "sprites/env/wagon.png",
+    "well": "sprites/env/well.png",
+    "drawing-remembered": "sprites/props/drawing-remembered.png",
+    "drawing-forgotten": "sprites/props/drawing-forgotten.png"
+  },
+  "envSizes": {
+    "sky": [
+      384,
+      270
+    ],
+    "city": [
+      384,
+      270
+    ],
+    "cityFar": [
+      340,
+      270
+    ],
+    "cityTile": [
+      768,
+      270
+    ],
+    "ground": [
+      16,
+      48
+    ],
+    "tree": [
+      113,
+      85
+    ],
+    "grass": [
+      80,
+      24
+    ],
+    "house-a": [
+      168,
+      183
+    ],
+    "house-b": [
+      210,
+      244
+    ],
+    "house-c": [
+      221,
+      183
+    ],
+    "barrel": [
+      24,
+      30
+    ],
+    "crate": [
+      39,
+      35
+    ],
+    "sign": [
+      37,
+      45
+    ],
+    "street-lamp": [
+      35,
+      108
+    ],
+    "wagon": [
+      93,
+      75
+    ],
+    "well": [
+      65,
+      65
+    ],
+    "drawing-remembered": [
+      44,
+      32
+    ],
+    "drawing-forgotten": [
+      44,
+      32
+    ]
+  }
+}

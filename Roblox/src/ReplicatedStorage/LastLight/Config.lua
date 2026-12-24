@@ -1,0 +1,95 @@
+--!strict
+--[[
+	THE LAST LIGHT - shared configuration.
+
+	Every number in this file has a twin in the browser prototype:
+	  480x270 internal resolution  -> BrowserPrototype/js/engine.js
+	  menu timeline                -> BrowserPrototype/js/menu.js  (TL)
+	  village numbers              -> BrowserPrototype/js/village.js
+
+	The two engines must stay in step: if a value changes here it changes in the
+	prototype too. Keep them identical rather than "close enough", otherwise the
+	prototype stops being a valid test of the Roblox build.
+]]
+
+local Config = {}
+
+-- The game is authored at 480x270 and scaled up by an integer factor, exactly
+-- like the browser canvas. Roblox UI is measured in pixels, so our "virtual
+-- pixel" is whatever the current scale says it is; nothing is ever drawn at a
+-- fractional virtual pixel.
+Config.VW = 480
+Config.VH = 270
+Config.PIXEL_SNAP = true
+
+-- Palette. Dusk silhouette look: every sourced pack was folded into this ramp by
+-- Tools/build_assets.py so several artists' work reads as one world.
+Config.Palette = {
+	ink = Color3.fromRGB(10, 8, 18),
+	forgottenTint = Color3.fromRGB(26, 20, 52),
+	rememberedTint = Color3.fromRGB(74, 52, 74),
+	parchment = Color3.fromRGB(244, 234, 214),
+	parchmentDim = Color3.fromRGB(156, 143, 125),
+	amber = Color3.fromRGB(255, 193, 107),
+	amberDeep = Color3.fromRGB(220, 140, 70),
+	lampGlow = Color3.fromRGB(255, 184, 92),
+	panel = Color3.fromRGB(9, 7, 16),
+	panelEdge = Color3.fromRGB(59, 51, 80),
+	haze = Color3.fromRGB(120, 72, 96),
+}
+
+-- Opening lighthouse menu layout (virtual pixels).
+Config.Menu = {
+	ridgeY = 214,
+	lighthouseX = 366,
+	lighthouseBaseY = 212,
+	lighthouseFrameW = 22,
+	lighthouseFrameH = 62,
+	childFeetY = 221,
+	childSpeed = 62,
+}
+
+-- Scene timing, in seconds from the first frame. Mirrors TL in menu.js.
+Config.Timeline = {
+	calmEnd = 6.0,       -- steady light, children running
+	flickerEnd = 8.2,    -- beam stutters and dies
+	darkEnd = 10.9,      -- world has gone dark
+	childSlowFrom = 7.4,
+	childStopAt = 8.2,
+	childFadeFrom = 8.6,
+	childFadeTo = 10.0,
+	titleAt = 10.3,
+	menuAt = 11.3,
+	interactiveAt = 11.8,
+}
+
+-- Hollow Village gameplay numbers. Mirrors the top of village.js.
+Config.Village = {
+	groundY = 214,
+	worldWidth = 1480,
+	walkSpeed = 58,
+	acceleration = 0.22,   -- approach rate for horizontal velocity
+	cameraLead = 0.45,     -- player sits 45% across the screen
+	cameraLerp = 0.12,
+	interactRadius = 26,
+	lampRadius = 24,
+	lanternDrainPerSecond = 7.5,
+	lanternRechargeHold = 45,  -- per second while holding interact at a lamp
+	lanternRechargeTap = 40,   -- per press
+	lanternEnergyMax = 100,
+	startX = 96,
+	bodyHalfWidth = 8,
+}
+
+-- Input actions are bound through ContextActionService so the same handlers
+-- answer keyboard, gamepad and touch.
+Config.Actions = {
+	left = "TLL_Left",
+	right = "TLL_Right",
+	interact = "TLL_Interact",
+	lantern = "TLL_Lantern",
+	confirm = "TLL_Confirm",
+	back = "TLL_Back",
+}
+
+return Config

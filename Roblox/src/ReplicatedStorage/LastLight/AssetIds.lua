@@ -1,0 +1,65 @@
+--!strict
+--[[
+	THE LAST LIGHT - Roblox asset ids.
+
+	Roblox image ids cannot be created from outside Studio/Studio's API; every PNG
+	in Assets/sprites must be uploaded to the group or account that owns the
+	experience, then its id pasted into this table. The frame sizes below come
+	from Assets/manifest.json and must match the PNG that was uploaded - a wrong
+	frame size is the usual cause of a "sliced" sprite.
+
+	Until an id is filled in, the sprite loader returns nil and the caller draws
+	nothing. That is deliberate: a missing upload must look like a missing piece,
+	never like a broken placeholder that could be mistaken for finished art.
+]]
+
+local AssetIds = {}
+
+-- Filled in after upload. Example: rbxassetid://1234567890
+AssetIds.images = {
+	["env:sky"] = "",
+	["env:city"] = "",
+	["env:cityFar"] = "",
+	["env:cityTile"] = "",
+	["env:drawing-remembered"] = "",
+	["env:drawing-forgotten"] = "",
+	["env:ground"] = "",
+	["env:grass"] = "",
+	["env:tree"] = "",
+	["env:house-a"] = "",
+	["env:house-b"] = "",
+	["env:house-c"] = "",
+	["env:barrel"] = "",
+	["env:crate"] = "",
+	["env:well"] = "",
+	["env:wagon"] = "",
+	["env:sign"] = "",
+	["env:street-lamp"] = "",
+	["lighthouse"] = "",
+	["playerIdle"] = "",
+	["playerWalk"] = "",
+	["playerIdleLeft"] = "",
+	["playerWalkLeft"] = "",
+	["childWalk"] = "",
+	["childWalkDusk"] = "",
+}
+
+-- Frame data, copied from Assets/manifest.json.
+AssetIds.sheets = {
+	playerIdle = { image = "playerIdle", frameWidth = 39, frameHeight = 52, frames = 4, fps = 6, loop = true },
+	playerWalk = { image = "playerWalk", frameWidth = 39, frameHeight = 52, frames = 6, fps = 11, loop = true },
+	playerIdleLeft = { image = "playerIdleLeft", frameWidth = 39, frameHeight = 52, frames = 4, fps = 6, loop = true },
+	playerWalkLeft = { image = "playerWalkLeft", frameWidth = 39, frameHeight = 52, frames = 6, fps = 11, loop = true },
+	childWalk = { image = "childWalk", frameWidth = 22, frameHeight = 26, frames = 6, fps = 10, loop = true },
+	childWalkDusk = { image = "childWalkDusk", frameWidth = 22, frameHeight = 26, frames = 6, fps = 10, loop = true },
+	lighthouse = { image = "lighthouse", frameWidth = 22, frameHeight = 62, frames = 1, fps = 1, loop = false },
+}
+
+-- Sound assets. rpg_village02_loop.mp3 is by Pascal Belisle and needs
+-- attribution in the experience description - see Assets/licenses.
+AssetIds.sounds = {
+	music = "",
+	lantern = "",
+}
+
+return AssetIds
