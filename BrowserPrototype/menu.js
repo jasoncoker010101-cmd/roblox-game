@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const screens = ["main-menu", "settings-screen", "credits-screen", "next-screen"];
+  const screens = ["main-menu", "settings-screen", "credits-screen", "next-screen", "village-screen"];
   const byId = (id) => document.getElementById(id);
 
   function showScreen(id) {
@@ -20,7 +20,7 @@
   }
 
   byId("begin-button").addEventListener("click", () => {
-    showScreen("next-screen");
+    for (const screenId of screens) { byId(screenId).hidden = screenId !== "village-screen"; byId(screenId).classList.toggle("active", screenId === "village-screen"); }
   });
 
   byId("settings-button").addEventListener("click", () => {
