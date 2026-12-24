@@ -43,10 +43,18 @@ Config.Menu = {
 	ridgeY = 214,
 	lighthouseX = 366,
 	lighthouseBaseY = 212,
-	lighthouseFrameW = 22,
-	lighthouseFrameH = 62,
+	lighthouseFrameW = 26,
+	lighthouseFrameH = 74,
 	childFeetY = 221,
-	childSpeed = 62,
+	-- The pair enters from off the left edge and halts in the open meadow with both
+	-- of them inside the frame. MenuController derives their run speed from these two
+	-- points and the timeline, so a retimed opening cannot send the second child off
+	-- the right edge again.
+	childStartX = -34,
+	childStopX = 300,
+	-- the lamp filament inside the lighthouse sprite: beams and glow leave from here
+	lighthouseLampX = 13,
+	lighthouseLampY = 13,
 }
 
 -- Scene timing, in seconds from the first frame. Mirrors TL in menu.js.
@@ -55,9 +63,12 @@ Config.Timeline = {
 	flickerEnd = 8.2,    -- beam stutters and dies
 	darkEnd = 10.9,      -- world has gone dark
 	childSlowFrom = 7.4,
-	childStopAt = 8.2,
-	childFadeFrom = 8.6,
-	childFadeTo = 10.0,
+	childStopAt = 7.9,   -- they are standing still before the light goes
+	childVanishAt = 9.0, -- and then they are simply not there
+	-- The dark arrives all at once, the way a room does when the switch goes, then
+	-- keeps seeping until the scene is properly night.
+	darkPlungeEnd = 8.9,
+	darkPlungeTo = 0.78,
 	titleAt = 10.3,
 	menuAt = 11.3,
 	interactiveAt = 11.8,

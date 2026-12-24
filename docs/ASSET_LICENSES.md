@@ -14,9 +14,9 @@ are kept in `Assets/licenses/`.
 - Licence: CC0 1.0 Universal (public domain dedication).
 - Commercial use: permitted. Modification: permitted. Redistribution: permitted.
 - Attribution: not required; credited anyway in the game's credits screen.
-- Used for: the Hollow Village houses, the parallax city skyline, the player
-  sprite (the "Hat Man" idle and walk sheets), and tiles used to assemble the
-  lighthouse.
+- Used for: the Hollow Village houses, the parallax city skyline, and the player
+  sprite (the "Hat Man" idle and walk sheets). An earlier build did assemble the
+  lighthouse from these tiles; that is gone, see the lighthouse entry below.
 - Changes: graded into the dusk palette, cropped to the play frame, houses
   re-exported at source pixel size, the walk and idle sheets mirrored into
   left-facing variants so Roblox (which cannot flip an image) matches the
@@ -42,9 +42,12 @@ are kept in `Assets/licenses/`.
 - Attribution: not required; credited anyway.
 - Used for: the two children who run the ridge in the opening. A walk set was
   repacked into uniform 22x26 cells (six frames, 10 fps) and a second, dusk-graded
-  copy was baked for the opening scene so the children sit in the evening light.
-- Changes: repacked into uniform cells, re-timed, graded to dusk. The frame set
-  was checked frame by frame against the source sheet.
+  copy was baked for the opening scene so the children sit in the evening light,
+  and a third copy graded as if standing in the lighthouse beam
+  (`child-walk-lit.png`), which the opening crossfades in where the light lands.
+- Changes: repacked into uniform cells, re-timed, graded to dusk, and graded again
+  to the beam palette from the same frames. The frame set was checked frame by
+  frame against the source sheet, so all three copies show the same six poses.
 - Kept at: `Assets/source/ForestBoy/`.
 
 ### The child's chalk drawing — original, made for this project
@@ -53,6 +56,19 @@ are kept in `Assets/licenses/`.
 - Two colourways from one drawing: `drawing-remembered.png` (warm chalk, three
   figures intact) and `drawing-forgotten.png` (cold chalk, one figure scratched
   out).
+- Licence: original work made for this project, so it carries the project's own
+  licence. No third-party rights involved.
+
+### The lighthouse — original, made for this project
+- Authored pixel by pixel in `Tools/build_lighthouse.py` at 26x74: tapered tower,
+  corbelled gallery, mullioned lantern room with a lit filament, plinth and rock
+  base.
+- Not AI-generated, not a filtered image, not rectangles drawn at runtime, and no
+  longer a composite of another pack's tiles: the tile-assembled version read as a
+  blocky pillar, so it was replaced with drawn art.
+- The filament sits at a fixed point inside the sprite (13,13 from its top-left).
+  Both engines anchor the beam and the lamp glow there, so the light cannot
+  detach from the tower.
 - Licence: original work made for this project, so it carries the project's own
   licence. No third-party rights involved.
 

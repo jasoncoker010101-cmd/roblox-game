@@ -42,6 +42,7 @@ AssetIds.images = {
 	["playerWalkLeft"] = "",
 	["childWalk"] = "",
 	["childWalkDusk"] = "",
+	["childWalkLit"] = "",
 }
 
 -- Frame data, copied from Assets/manifest.json.
@@ -52,7 +53,9 @@ AssetIds.sheets = {
 	playerWalkLeft = { image = "playerWalkLeft", frameWidth = 39, frameHeight = 52, frames = 6, fps = 11, loop = true },
 	childWalk = { image = "childWalk", frameWidth = 22, frameHeight = 26, frames = 6, fps = 10, loop = true },
 	childWalkDusk = { image = "childWalkDusk", frameWidth = 22, frameHeight = 26, frames = 6, fps = 10, loop = true },
-	lighthouse = { image = "lighthouse", frameWidth = 22, frameHeight = 62, frames = 1, fps = 1, loop = false },
+	-- the same frames graded as if standing in the beam; crossfaded over the dusk sheet
+	childWalkLit = { image = "childWalkLit", frameWidth = 22, frameHeight = 26, frames = 6, fps = 10, loop = true },
+	lighthouse = { image = "lighthouse", frameWidth = 26, frameHeight = 74, frames = 1, fps = 1, loop = false },
 }
 
 -- Sound assets. rpg_village02_loop.mp3 is by Pascal Belisle and needs

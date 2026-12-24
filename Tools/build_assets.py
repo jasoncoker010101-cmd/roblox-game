@@ -40,6 +40,12 @@ def ensure(*paths: str) -> None:
         os.makedirs(p, exist_ok=True)
 
 
+def png_size(rel: str):
+    """Pixel size of a built asset, so metadata can be read from the art itself."""
+    with Image.open(os.path.join(ROOT, "Assets", rel)) as im:
+        return im.size
+
+
 def luminance(px) -> float:
     return (0.299 * px[0] + 0.587 * px[1] + 0.114 * px[2]) / 255.0
 
@@ -169,6 +175,34 @@ def content_boxes(alpha, y0: int, y1: int):
     return runs
 
 
+def beam_lit(img: Image.Image) -> Image.Image:
+    """Colourway for a figure caught in the lighthouse beam.
+
+    The beam is the only strong light in this scene, so a child standing in it
+    loses most of their own colour to warm glare. Luminance maps into an amber
+    ramp that runs far brighter than the dusk palette: structure is preserved,
+    so the same animation frames still read, but the figure is unmistakably lit.
+    """
+    img = img.convert("RGBA")
+    px = img.load()
+    lo = (86, 42, 38)          # glass-dark, in shadow
+    hi = (255, 240, 204)       # near-white hot
+    for y in range(img.height):
+        for x in range(img.width):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                px[x, y] = (0, 0, 0, 0)
+                continue
+            t = max(0.0, min(1.0, luminance((r, g, b)))) ** 0.72
+            px[x, y] = (
+                int(lo[0] + (hi[0] - lo[0]) * t),
+                int(lo[1] + (hi[1] - lo[1]) * t),
+                int(lo[2] + (hi[2] - lo[2]) * t),
+                a,
+            )
+    return img
+
+
 def build_child_run() -> dict:
     """Normalise the Forest Boy walk cycle (row 2) into a clean 6-frame sheet.
 
@@ -201,6 +235,9 @@ def build_child_run() -> dict:
     sheet.save(path)
     # the children are lit by the same failing dusk light as everything else
     dusk_grade(sheet, 0.55).save(os.path.join(OUT_SPR, "child-walk-dusk.png"))
+    # and this is the same frames with the beam falling on them, crossfaded in
+    # whenever the sweep passes over a child
+    beam_lit(sheet).save(os.path.join(OUT_SPR, "child-walk-lit.png"))
     return {
         "image": "sprites/child-walk.png",
         "frameWidth": cell_w,
@@ -546,14 +583,25 @@ def main() -> None:
             "loop": True,
             "note": "green-lit set blended into the dusk palette; used in the opening scene",
         },
+        "childWalkLit": {
+            "image": "sprites/child-walk-lit.png",
+            "frameWidth": 22,
+            "frameHeight": 26,
+            "frames": 6,
+            "fps": 10,
+            "loop": True,
+            "note": "the same walk frames graded as if caught in the lighthouse beam",
+        },
         "lighthouse": {
             "image": "sprites/props/lighthouse.png",
-            "frameWidth": 22,
-            "frameHeight": 62,
+            # read back from the PNG: the tower is authored at whatever size the
+            # art needs, and this used to be a hand-copied number that went stale
+            "frameWidth": png_size("sprites/props/lighthouse.png")[0],
+            "frameHeight": png_size("sprites/props/lighthouse.png")[1],
             "frames": 1,
             "fps": 1,
             "loop": False,
-            "note": "assembled from ansimuz Gothicvania Town tiles, see build_lighthouse.py",
+            "note": "project-authored pixel art, see Tools/build_lighthouse.py",
         },
     }
 

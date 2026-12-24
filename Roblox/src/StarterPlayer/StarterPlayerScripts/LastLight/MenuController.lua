@@ -43,6 +43,11 @@ local MENU_ITEMS = {
 	{ id = "credits", label = "CREDITS" },
 }
 
+-- Ring the run speed off the stopping point rather than hard-coding it: the pair
+-- then lands where the shot is composed however the timeline is retimed. The ease-out
+-- covers half the slow-down window, so the distance is speed * (from + half window).
+local CHILD_RUN_SPEED = (M.childStopX - M.childStartX) / (TL.childSlowFrom + (TL.childStopAt - TL.childSlowFrom) * 0.5)
+
 local MenuController = {}
 MenuController.__index = MenuController
 
@@ -63,7 +68,7 @@ function MenuController.new(input, audio, onBeginJourney: () -> ())
 	self.t = 0
 	self.state = "menu" -- menu | settings | credits
 	self.selected = 1
-	self.childX = -40
+	self.childX = M.childStartX
 	self.reducedMotion = false
 	self.settings = { music = true, shake = true }
 	self.settingIndex = 1
@@ -143,6 +148,7 @@ function MenuController:buildScene()
 
 	-- two children, the same 6-frame walk cycle the browser plays
 	local childSheet = AssetIds.sheets.childWalkDusk
+	local litSheet = AssetIds.sheets.childWalkLit
 	self.children = {}
 	for i = 1, 2 do
 		local label = stage:image(
@@ -154,7 +160,22 @@ function MenuController:buildScene()
 			9
 		)
 		local anim = SpriteAnimator.new(label, childSheet)
-		table.insert(self.children, { label = label, anim = anim, offset = (i - 1) * 34 })
+		-- The same frames graded as if standing in the beam, stacked on the dusk
+		-- sheet and crossfaded where the light actually lands. Same ZIndex, added
+		-- afterwards, so it draws over its own dusk frame and under the front grass.
+		local lit = stage:image(
+			id[litSheet.image],
+			0,
+			M.ridgeY - childSheet.frameHeight + 7,
+			litSheet.frameWidth,
+			litSheet.frameHeight,
+			9
+		)
+		lit.ImageTransparency = 1
+		-- no animator of its own: it copies the dusk label's frame, so the two can
+		-- never drift a frame apart mid-stride
+		lit.ImageRectSize = Vector2.new(litSheet.frameWidth, litSheet.frameHeight)
+		table.insert(self.children, { label = label, anim = anim, lit = lit, offset = (i - 1) * 34 })
 	end
 
 	self.grassFront = nil
@@ -359,19 +380,57 @@ function MenuController:lightLevel(): number
 end
 
 function MenuController:darknessLevel(): number
-	if self.t < TL.flickerEnd then
+	local t = self.t
+	if t < TL.flickerEnd then
 		return 0
 	end
-	return smoothstep((self.t - TL.flickerEnd) / (TL.darkEnd - TL.flickerEnd))
+	-- Two stages, because they say different things: the first is the light being
+	-- taken away (fast and steep), the second is the world settling into night.
+	if t < TL.darkPlungeEnd then
+		return TL.darkPlungeTo * smoothstep((t - TL.flickerEnd) / (TL.darkPlungeEnd - TL.flickerEnd))
+	end
+	local k = math.clamp((t - TL.darkPlungeEnd) / (TL.darkEnd - TL.darkPlungeEnd), 0, 1)
+	return TL.darkPlungeTo + (1 - TL.darkPlungeTo) * smoothstep(k)
+end
+
+-- 0..1: how squarely the beam is falling on a point. Soft at the edge of the cone,
+-- fading toward the end of its reach, and gone when the lamp is dead. Same test as
+-- the prototype's beamHit, measured against the bright core rather than the nearly
+-- invisible outer cone.
+function MenuController:beamHit(
+	lampX: number,
+	lampY: number,
+	dirX: number,
+	dirY: number,
+	len: number,
+	spread: number,
+	px: number,
+	py: number
+): number
+	local vx = px - lampX
+	local vy = py - lampY
+	local d = math.sqrt(vx * vx + vy * vy)
+	if d < 4 or d > len then
+		return 0
+	end
+	local cos = (vx * dirX + vy * dirY) / d
+	if cos <= 0 then
+		return 0
+	end
+	local ang = math.acos(math.min(1, cos))
+	local half = math.atan(spread * 0.6)
+	local across = math.clamp(1 - (ang - half * 0.3) / (half * 0.7), 0, 1)
+	local reach = math.clamp(1 - (d - len * 0.45) / (len * 0.55), 0, 1)
+	return smoothstep(across) * reach * self:lightLevel()
 end
 
 function MenuController:childSpeed(): number
 	local t = self.t
 	if t < TL.childSlowFrom then
-		return M.childSpeed
+		return CHILD_RUN_SPEED
 	end
 	local k = math.clamp((t - TL.childSlowFrom) / (TL.childStopAt - TL.childSlowFrom), 0, 1)
-	return M.childSpeed * (1 - smoothstep(k))
+	return CHILD_RUN_SPEED * (1 - smoothstep(k))
 end
 
 -- ---------------------------------------------------------------- update
@@ -388,17 +447,19 @@ function MenuController:update(dt: number)
 		self.sky.Position = UDim2.fromOffset(-stage:s(drift % Config.VW), 0)
 	end
 
-	-- beam sweep: up and down, swapping sides on the half cycle
-	local cycle = t * 0.55
-	local sweep = math.sin(cycle)
-	local side = math.cos(cycle) >= 0 and 1 or -1
-	local angle = sweep * 0.42
-	local spread = 0.11 + 0.035 * math.abs(sweep)
+	-- The tower stands at the right edge with the whole scene to its left, so the
+	-- light rakes down and up across that side only. Identical maths to the
+	-- prototype's beamGeometry: the angle is the real angle on screen (no vertical
+	-- squash), or the light lands somewhere other than where it is aimed.
+	local lampX = M.lighthouseX + M.lighthouseLampX
+	local lampY = M.lighthouseBaseY - M.lighthouseFrameH + M.lighthouseLampY
+	local sweep = math.sin(t * 1.3) * 0.38 + 0.42 -- 0.04 to 0.80 radians down
+	local spread = 0.125 + 0.04 * math.abs(sweep)
 	local len = 272
-	local lampX = M.lighthouseX + 11
-	local lampY = M.lighthouseBaseY - M.lighthouseFrameH + 16
-	local dx = math.cos(angle) * len * side
-	local dy = math.sin(angle) * len * 0.55
+	local dirX = -math.cos(sweep)
+	local dirY = math.sin(sweep)
+	local tipX = lampX + dirX * len
+	local tipY = lampY + dirY * len
 
 	for i, b in ipairs(self.beam) do
 		if light <= 0.02 then
@@ -407,10 +468,10 @@ function MenuController:update(dt: number)
 			b.Visible = true
 			local w = (spread * len) * (i == 1 and 1.0 or (i == 2 and 0.62 or 0.28))
 			b.Size = UDim2.fromOffset(stage:s(len), math.max(2, stage:s(w * 2)))
-			b.Rotation = math.deg(math.atan2(dy, dx))
+			b.Rotation = math.deg(math.atan2(dirY, dirX))
 			-- rotate about the lamp, not the middle of the bar
-			local cx = lampX + dx * 0.5
-			local cy = lampY + dy * 0.5
+			local cx = (lampX + tipX) * 0.5
+			local cy = (lampY + tipY) * 0.5
 			b.Position = UDim2.fromOffset(stage:s(cx) - stage:s(len) / 2, stage:s(cy) - math.max(2, stage:s(w * 2)) / 2)
 			b.BackgroundTransparency = 0.9 - (light * 0.16) - i * 0.01
 		end
@@ -426,27 +487,35 @@ function MenuController:update(dt: number)
 		g.BackgroundTransparency = 0.9 - light * 0.12 - i * 0.02
 	end
 
-	-- children: they run in, slow as the light fails, and are not there after
-	local fade = 1
-	if t > TL.childFadeFrom then
-		fade = 1 - math.clamp((t - TL.childFadeFrom) / (TL.childFadeTo - TL.childFadeFrom), 0, 1)
-	end
+	-- Children: they run in, slow as the light fails, stand still, and then they are
+	-- simply not there. No walking off the edge and no long dissolve, because the
+	-- disappearance is the beat the whole opening is built on.
 	local speed = self:childSpeed()
 	if speed > 0.5 then
 		self.childX += speed * dt
 	end
+	local vanished = t >= TL.childVanishAt
 	for i, child in ipairs(self.children) do
 		local x = self.childX + child.offset
-		child.label.Position = UDim2.fromOffset(stage:s(x), stage:s(M.ridgeY - AssetIds.sheets.childWalkDusk.frameHeight + 7 + (i == 2 and 2 or 0)))
-		child.label.ImageTransparency = 1 - fade
-		child.label.Visible = fade > 0.01
-		if fade > 0.01 then
-			child.anim:update(dt, math.max(0, speed / M.childSpeed))
+		local y = M.ridgeY - AssetIds.sheets.childWalkDusk.frameHeight + 7 + (i == 2 and 2 or 0)
+		child.label.Visible = not vanished
+		child.lit.Visible = not vanished
+		if vanished then
+			child.lit.ImageTransparency = 1
+		else
+			child.label.Position = UDim2.fromOffset(stage:s(x), stage:s(y))
+			child.lit.Position = child.label.Position
+			child.anim:update(dt, math.max(0, speed / CHILD_RUN_SPEED))
+			-- the lit copy always shows the frame the dusk copy is on
+			child.lit.ImageRectOffset = child.label.ImageRectOffset
+			-- 0..1: how squarely the beam is falling on this child's torso
+			local hit = self:beamHit(lampX, lampY, dirX, dirY, len, spread, x + 11, y + 8)
+			child.lit.ImageTransparency = 1 - hit
 		end
 	end
 
 	-- darkness overlay
-	self.darkness.BackgroundTransparency = 1 - (0.62 * dark + 0.16 * dark)
+	self.darkness.BackgroundTransparency = 1 - (0.72 * dark + 0.2 * dark)
 
 	-- the dead lamp keeps one warm coal, so the eye stays on the tower
 	if dark > 0.45 then

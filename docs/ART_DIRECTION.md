@@ -71,6 +71,20 @@ Light is the whole subject of the game, so it is drawn deliberately:
 - Negative space is part of the composition: the open sky at the right of the
   frame is where the light died, and it is left empty on purpose.
 
+## The lighthouse and its light
+
+The tower is drawn art, authored pixel by pixel in `Tools/build_lighthouse.py` at
+26x74 — tapered shaft, corbelled gallery, mullioned lantern room, plinth, rock
+base. It used to be assembled from another pack's tiles and read as a blocky
+pillar, which is exactly what the art rules here forbid.
+
+Its light is aimed, not decorative. One geometry description drives both the drawn
+beam and the question of what the beam is falling on, so the art and the maths
+cannot disagree. A child inside the light is drawn with a warm-graded colourway of
+the same walk frames, crossfaded by how squarely the light lands on them: the
+light visibly touches the figure it lights instead of the figure glowing on its
+own.
+
 ## The chalk drawing
 
 The child's chalk drawing is original pixel art, authored pixel by pixel in

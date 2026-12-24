@@ -61,14 +61,23 @@
       "loop": true,
       "note": "green-lit set blended into the dusk palette; used in the opening scene"
     },
+    "childWalkLit": {
+      "image": "sprites/child-walk-lit.png",
+      "frameWidth": 22,
+      "frameHeight": 26,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "note": "the same walk frames graded as if caught in the lighthouse beam"
+    },
     "lighthouse": {
       "image": "sprites/props/lighthouse.png",
-      "frameWidth": 22,
-      "frameHeight": 62,
+      "frameWidth": 26,
+      "frameHeight": 74,
       "frames": 1,
       "fps": 1,
       "loop": false,
-      "note": "assembled from ansimuz Gothicvania Town tiles, see build_lighthouse.py"
+      "note": "project-authored pixel art, see Tools/build_lighthouse.py"
     }
   },
   "env": {

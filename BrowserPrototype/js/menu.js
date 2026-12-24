@@ -20,15 +20,30 @@
   var TL = {
     calmEnd: 6.0, // steady light, children running
     flickerEnd: 8.2, // beam stutters
+    // the dark arrives all at once, the way a room does when the switch goes, then
+    // keeps seeping until the scene is properly night
+    darkPlungeEnd: 8.9,
+    darkPlungeTo: 0.78,
     darkEnd: 10.9, // world fades to night
     childSlowFrom: 7.4,
-    childStopAt: 8.2,
-    childFadeFrom: 8.6,
-    childFadeTo: 10.0,
+    childStopAt: 7.9, // they are standing still before the light goes
+    childVanishAt: 9.0, // and then they are simply not there
     titleAt: 10.3,
     menuAt: 11.3,
     interactiveAt: 11.8
   };
+
+  // The children enter from off the left edge and halt in the open meadow, with
+  // both of them well inside the frame. Ringing the speed off the stopping point
+  // means the pair lands where the shot is composed no matter how the timeline is
+  // retimed, instead of drifting off the right edge where only one is visible.
+  var CHILD_START_X = -34;
+  var CHILD_STOP_X = 300;
+  // integral of the ease-out below is half of the slow-down window, so the
+  // distance covered is speed * (childSlowFrom + half the window)
+  var CHILD_RUN_SPEED =
+    (CHILD_STOP_X - CHILD_START_X) /
+    (TL.childSlowFrom + (TL.childStopAt - TL.childSlowFrom) * 0.5);
 
   // --- layout -------------------------------------------------------------
   var RIDGE_Y = 214; // top of the foreground ridge
@@ -93,7 +108,7 @@
 
   MenuScene.prototype.enter = function () {
     this.t = 0;
-    this.childX = -34;
+    this.childX = CHILD_START_X;
   };
 
   // ------------------------------------------------------------ update
@@ -221,7 +236,13 @@
   MenuScene.prototype.darkness = function () {
     var t = this.t;
     if (t < TL.flickerEnd) return 0;
-    return T.smoothstep((t - TL.flickerEnd) / (TL.darkEnd - TL.flickerEnd));
+    // two stages, because they say different things: the first is the light being
+    // taken away (fast and steep), the second is the world settling into night
+    if (t < TL.darkPlungeEnd) {
+      return TL.darkPlungeTo * T.smoothstep((t - TL.flickerEnd) / (TL.darkPlungeEnd - TL.flickerEnd));
+    }
+    var k = T.clamp((t - TL.darkPlungeEnd) / (TL.darkEnd - TL.darkPlungeEnd), 0, 1);
+    return TL.darkPlungeTo + (1 - TL.darkPlungeTo) * T.smoothstep(k);
   };
 
   // ------------------------------------------------------------ draw
@@ -246,8 +267,12 @@
     // --- the lighthouse --------------------------------------------------
     var lh = A.sheet("lighthouse");
     var li = A.img("lighthouse");
-    var lampX = LIGHTHOUSE.x + 11;
-    var lampY = LIGHTHOUSE.baseY - lh.frameHeight + 16;
+    // the filament sits at (13, 13) inside the lighthouse sprite; the beam has to
+    // leave from exactly there or it visibly detaches from the tower
+    var lampX = LIGHTHOUSE.x + 13;
+    var lampY = LIGHTHOUSE.baseY - lh.frameHeight + 13;
+    this.lampX = lampX;
+    this.lampY = lampY;
 
     // beam first, so the tower silhouette sits over its origin
     if (light > 0.02) this.drawBeam(ctx, lampX, lampY, light);
@@ -301,11 +326,11 @@
     if (dark > 0.001) {
       ctx.save();
       ctx.globalCompositeOperation = "multiply";
-      ctx.fillStyle = "rgba(26,20,52," + (0.62 * dark) + ")";
+      ctx.fillStyle = "rgba(26,20,52," + (0.72 * dark) + ")";
       ctx.fillRect(0, 0, VW, VH);
       ctx.restore();
       // a last wash of cold night air
-      D.rect(ctx, 0, 0, VW, VH, "rgba(10,6,22," + 0.16 * dark + ")");
+      D.rect(ctx, 0, 0, VW, VH, "rgba(10,6,22," + 0.2 * dark + ")");
     }
     D.vignette(ctx, 0.5);
 
@@ -335,17 +360,53 @@
     });
   };
 
+  // One description of the beam, used both to draw it and to work out whether it
+  // is falling on a child. Two copies of this maths would drift apart and the
+  // light would visibly miss the figure it is meant to be lighting.
+  MenuScene.prototype.beamGeometry = function (x, y) {
+    // The tower stands at the right edge with the whole scene to its left, so the
+    // beam sweeps down and up across that side only. A sweep that also swung out
+    // to the right would spend half its time off the frame, and the point of the
+    // motion is that the light keeps raking back over the ridge.
+    var sweep = Math.sin(this.t * 1.3) * 0.38 + 0.42; // 0.04 to 0.80 radians down
+    return {
+      x: x,
+      y: y,
+      // no vertical squash: the beam is aimed, so its angle has to be the real
+      // angle on screen or the light lands somewhere other than where it is aimed
+      dx: -Math.cos(sweep),
+      dy: Math.sin(sweep),
+      len: 272,
+      spread: 0.125 + 0.04 * Math.abs(sweep)
+    };
+  };
+
+  // 0..1 - how squarely the beam is falling on a point. Soft at the edge of the
+  // cone, fading toward the end of its reach, and gone when the lamp is dead.
+  MenuScene.prototype.beamHit = function (b, px, py) {
+    var vx = px - b.x;
+    var vy = py - b.y;
+    var d = Math.sqrt(vx * vx + vy * vy);
+    if (d < 4 || d > b.len) return 0;
+    var axis = Math.sqrt(b.dx * b.dx + b.dy * b.dy);
+    var cos = (vx * b.dx + vy * b.dy) / (d * axis);
+    if (cos <= 0) return 0;
+    var ang = Math.acos(Math.min(1, cos));
+    // The drawn beam is three stacked wedges and its outer edge is nearly
+    // invisible, so the light has to be measured against the bright core. Using
+    // the full cone made children glow while no visible light touched them.
+    var half = Math.atan(b.spread * 0.6);
+    var across = T.clamp(1 - (ang - half * 0.3) / (half * 0.7), 0, 1);
+    var reach = T.clamp(1 - (d - b.len * 0.45) / (b.len * 0.55), 0, 1);
+    return T.smoothstep(across) * reach * this.lightLevel();
+  };
+
   MenuScene.prototype.drawBeam = function (ctx, x, y, light) {
-    // A side-on lighthouse reads best with a beam that swings up and down and
-    // swaps sides, rather than a flat horizontal bar.
-    var cycle = this.t * 0.55;
-    var sweep = Math.sin(cycle); // -1..1
-    var side = Math.cos(cycle) >= 0 ? 1 : -1;
-    var angle = sweep * 0.42; // radians from horizontal
-    var len = 272;
-    var spread = 0.11 + 0.035 * Math.abs(sweep);
-    var tipX = x + Math.cos(angle) * len * side;
-    var tipY = y + Math.sin(angle) * len * 0.55;
+    var b = this.beamGeometry(x, y);
+    var len = b.len;
+    var spread = b.spread;
+    var tipX = b.x + b.dx * len;
+    var tipY = b.y + b.dy * len;
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
@@ -374,27 +435,27 @@
 
   MenuScene.prototype.childSpeed = function () {
     var t = this.t;
-    if (t < TL.childSlowFrom) return 62;
+    if (t < TL.childSlowFrom) return CHILD_RUN_SPEED;
     var k = T.clamp((t - TL.childSlowFrom) / (TL.childStopAt - TL.childSlowFrom), 0, 1);
-    return 62 * (1 - T.smoothstep(k));
+    return CHILD_RUN_SPEED * (1 - T.smoothstep(k));
   };
 
   MenuScene.prototype.drawChildren = function (ctx) {
+    // Snuffed out with the light. No walking off the edge, no long dissolve:
+    // they are standing there, and then they are not, which is the beat the
+    // whole opening is built on.
+    if (this.t >= TL.childVanishAt) return;
+
     var A = T.Assets;
     var D = T.Draw;
     var sheet = A.sheet("childWalkDusk");
     var img = A.img("childWalkDusk");
     if (!img) return;
+    // the same frames graded as if standing in the beam, crossfaded over the top
+    var litSheet = A.sheet("childWalkLit");
+    var litImg = A.img("childWalkLit");
+
     var t = this.t;
-
-    // They run in from the left, slow to a stop as the light fails, and are
-    // simply not there afterwards.
-    var fade = 1;
-    if (t > TL.childFadeFrom) {
-      fade = 1 - T.clamp((t - TL.childFadeFrom) / (TL.childFadeTo - TL.childFadeFrom), 0, 1);
-    }
-    if (fade <= 0.01) return;
-
     var moving = this.childSpeed() > 2;
     var i1 = moving ? Math.floor(t * 10) % sheet.frames : 0;
     var i2 = moving ? Math.floor(t * 10 + 3) % sheet.frames : 0;
@@ -405,9 +466,23 @@
     var c2x = this.childX + 34;
     var c2y = RIDGE_Y - sheet.frameHeight + 9 + (bob ? 0 : 1);
 
-    D.sprite(ctx, img, sheet.frameWidth, sheet.frameHeight, i1, c1x, c1y, { alpha: fade });
-    D.sprite(ctx, img, sheet.frameWidth, sheet.frameHeight, i2, c2x, c2y, { alpha: fade });
+    var b = this.lampX !== undefined ? this.beamGeometry(this.lampX, this.lampY) : null;
+    var pairs = [[c1x, c1y, i1], [c2x, c2y, i2]];
+    for (var p = 0; p < pairs.length; p++) {
+      var cx = pairs[p][0];
+      var cy = pairs[p][1];
+      var frame = pairs[p][2];
+      D.sprite(ctx, img, sheet.frameWidth, sheet.frameHeight, frame, cx, cy, { alpha: 1 });
+      if (b && litImg) {
+        // torso height, so the beam lights them where the light actually lands
+        var hit = this.beamHit(b, cx + sheet.frameWidth / 2, cy + 8);
+        if (hit > 0.01) {
+          D.sprite(ctx, litImg, litSheet.frameWidth, litSheet.frameHeight, frame, cx, cy, { alpha: hit });
+        }
+      }
+    }
   };
+
 
   MenuScene.prototype.drawTitle = function (ctx) {
     var age = this.t - TL.titleAt;

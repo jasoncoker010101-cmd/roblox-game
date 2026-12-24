@@ -14,7 +14,15 @@ screenshot taken from that run.
 ### Opening lighthouse menu
 - The eleven-beat opening sequence runs on its own clock: calm light, the beam
   sweeping, the two children running the ridge, the stutter, the light dying, the
-  world darkening, the children fading out, the title, then the menu.
+  dark arriving all at once, the children simply not being there any more, the
+  title, then the menu.
+- The children halt in the open meadow and both stay inside the frame, so the
+  disappearance reads for the pair and not just the one nearer the tower. They are
+  standing still when the light dies, and they vanish in place: no walking off the
+  edge, no long dissolve.
+- The beam is a real swept cone, not a decoration: the same geometry that draws it
+  decides where it lands, and a child standing in it is lit by a warm colourway of
+  the same walk frames, crossfaded by how squarely the light falls on them.
 - The menu is drawn inside the world, not over it: the skyline, the ridge, the
   grass and the lighthouse are the same scene the animation played in. There is no
   panel, card, or button background.
@@ -70,6 +78,13 @@ as unproven.
   footer line the input hint uses, with the hint standing down while it shows.
   The browser build does this and was checked on screen; the Luau version of it
   has not been run, because there is no Studio here.
+- The lighthouse, the beam and the children were rebuilt in the Luau menu to match
+  the browser: the 26x74 drawn tower with its lamp anchored at (13,13), the same
+  aimed beam geometry and the same core-of-the-cone hit test, the warm colourway
+  crossfaded where the light lands, the children halting in the meadow and
+  vanishing in place, and the two-stage dark. The browser side was checked on
+  screen frame by frame; none of the Luau has been run, so treat it as a mirror of
+  a working design rather than a working feature.
 - It cannot run at all until the sprites are uploaded and their ids pasted into
   `AssetIds.images`. Until then the loaders return empty ids and the code draws
   nothing on purpose, so an un-uploaded asset looks missing rather than broken.
@@ -101,7 +116,7 @@ treat the exact menu names as a guide and follow what your Studio build shows.
 ### Upload the sheets
 
 In Studio, open **View → Asset Manager**, select the **Images** folder for the
-place's owner, and bulk-upload the six frame sheets and the single lighthouse
+place's owner, and bulk-upload the seven frame sheets and the single lighthouse
 frame from `Assets/sprites/player/`, `Assets/sprites/child-walk*.png` and
 `Assets/sprites/props/`. The same flow works from the Creator Dashboard's asset
 upload for the owning account or group.
@@ -114,7 +129,8 @@ upload for the owning account or group.
 | `playerWalkLeft` | `sprites/player/walk-left.png` | 39x52 | 6 | 11 |
 | `childWalk` | `sprites/child-walk.png` | 22x26 | 6 | 10 |
 | `childWalkDusk` | `sprites/child-walk-dusk.png` | 22x26 | 6 | 10 |
-| `lighthouse` | `sprites/props/lighthouse.png` | 22x62 | 1 | 1 |
+| `childWalkLit` | `sprites/child-walk-lit.png` | 22x26 | 6 | 10 |
+| `lighthouse` | `sprites/props/lighthouse.png` | 26x74 | 1 | 1 |
 
 The left-facing pairs are not duplicates to skip: Roblox cannot mirror an
 ImageLabel, so the mirrored sheets are the only way the player can face left.
