@@ -1,6 +1,6 @@
 # THE LAST LIGHT — build status
 
-Last updated with prototype build 0.3.0.
+Last updated with prototype build 0.4.0.
 
 This file is written to be uncomfortable to read if something is not finished. A
 feature is only listed as working here if it was run and seen working in this
@@ -13,16 +13,26 @@ screenshot taken from that run.
 
 ### Opening lighthouse menu
 - The eleven-beat opening sequence runs on its own clock: calm light, the beam
-  sweeping, the two children running the ridge, the stutter, the light dying, the
-  dark arriving all at once, the children simply not being there any more, the
-  title, then the menu.
-- The children halt in the open meadow and both stay inside the frame, so the
-  disappearance reads for the pair and not just the one nearer the tower. They are
-  standing still when the light dies, and they vanish in place: no walking off the
-  edge, no long dissolve.
-- The beam is a real swept cone, not a decoration: the same geometry that draws it
-  decides where it lands, and a child standing in it is lit by a warm colourway of
-  the same walk frames, crossfaded by how squarely the light falls on them.
+  turning, the two children running the ridge and laughing, the stutter, the light
+  dying, the world draining of colour, the children thinning out mid-stride, the
+  crow crossing, then the title and the menu.
+- The beam turns like a lamp on a rotating shaft: it sweeps one way, disappears for
+  the half of each turn when it faces away from camera, and sweeps back the other
+  way. It is not a bar swinging up and down.
+- The children run at a constant speed the whole way and fade out while still
+  walking, so they evaporate mid-stride rather than stopping and dissolving in
+  place. The fade is what the disappearance is built on; the walk cycle never
+  stops underneath it.
+- The beam is a real cone, not a decoration: the same geometry that draws it
+  decides where it lands, its strength rises and falls through each pass, and a
+  child standing in it is lit by a warm colourway of the same walk frames,
+  crossfaded by how squarely the light falls on them. A baked pool of light is
+  drawn on the ground at their feet.
+- Sound carries the sequence: the children's laughing fades out with them instead
+  of cutting, and the crow squawks once as it beats its wings.
+- When the lamp dies the world keeps the colour it had, then drains into a
+  forgotten colourway of the same sky, skyline and grass, so the place reads as
+  old and run down rather than merely dark.
 - The menu is drawn inside the world, not over it: the skyline, the ridge, the
   grass and the lighthouse are the same scene the animation played in. There is no
   panel, card, or button background.
@@ -81,10 +91,16 @@ as unproven.
 - The lighthouse, the beam and the children were rebuilt in the Luau menu to match
   the browser: the 26x74 drawn tower with its lamp anchored at (13,13), the same
   aimed beam geometry and the same core-of-the-cone hit test, the warm colourway
-  crossfaded where the light lands, the children halting in the meadow and
-  vanishing in place, and the two-stage dark. The browser side was checked on
-  screen frame by frame; none of the Luau has been run, so treat it as a mirror of
-  a working design rather than a working feature.
+  crossfaded where the light lands, the two-stage dark, and the crow. It now also
+  mirrors build 0.4.0: the turning beam with its dark half and alternating sweep,
+  the children running at a constant speed and fading out through
+  `ImageTransparency` while still walking, the baked light pool under each child,
+  the forgotten colourway crossfades for sky, skyline and grass, and the giggle and
+  squawk cues through `AudioController`. The browser side was checked on screen
+  frame by frame; none of the Luau has been run, so treat it as a mirror of a
+  working design rather than a working feature. The Luau for the 0.4.0 changes is
+  the least proven part of all: it was written against the working browser code but
+  has never been executed.
 - It cannot run at all until the sprites are uploaded and their ids pasted into
   `AssetIds.images`. Until then the loaders return empty ids and the code draws
   nothing on purpose, so an un-uploaded asset looks missing rather than broken.

@@ -71,6 +71,15 @@ window.TLL_MANIFEST = {
       "loop": true,
       "note": "the same walk frames graded as if caught in the lighthouse beam"
     },
+    "crowFly": {
+      "image": "sprites/props/crow-fly.png",
+      "frameWidth": 40,
+      "frameHeight": 24,
+      "frames": 6,
+      "fps": 12,
+      "loop": false,
+      "note": "frames 0-2 are glide, wing up, wing down with a closed beak; 3-5 repeat up/down/glide with the beak open for the squawk. project-authored pixel art, see Tools/build_crow.py"
+    },
     "lighthouse": {
       "image": "sprites/props/lighthouse.png",
       "frameWidth": 26,
@@ -99,7 +108,11 @@ window.TLL_MANIFEST = {
     "wagon": "sprites/env/wagon.png",
     "well": "sprites/env/well.png",
     "drawing-remembered": "sprites/props/drawing-remembered.png",
-    "drawing-forgotten": "sprites/props/drawing-forgotten.png"
+    "drawing-forgotten": "sprites/props/drawing-forgotten.png",
+    "glow": "sprites/env/glow.png",
+    "skyForgotten": "sprites/env/sky-forgotten.png",
+    "cityFarForgotten": "sprites/env/city-far-forgotten.png",
+    "grassForgotten": "sprites/env/grass-dusk-forgotten.png"
   },
   "envSizes": {
     "sky": [
@@ -173,6 +186,42 @@ window.TLL_MANIFEST = {
     "drawing-forgotten": [
       44,
       32
+    ],
+    "glow": [
+      32,
+      20
+    ],
+    "skyForgotten": [
+      384,
+      270
+    ],
+    "cityFarForgotten": [
+      340,
+      270
+    ],
+    "grassForgotten": [
+      80,
+      24
     ]
+  },
+  "sounds": {
+    "giggle": {
+      "file": "audio/children-giggle.ogg",
+      "loop": true,
+      "note": "children laughing; fades out with them",
+      "credit": "giggling: tuhinpaul, CC0 (freesound.org/s/342838)"
+    },
+    "crow": {
+      "file": "audio/crow-caw.ogg",
+      "loop": false,
+      "note": "the crow's squawk as it flaps",
+      "credit": "crow caw: zeroisnotnull, CC0 (opengameart.org/content/crow-caw)"
+    },
+    "lantern": {
+      "file": "audio/lantern.ogg",
+      "loop": false,
+      "note": "memory lantern cue in the village",
+      "credit": "lantern cue: made for this project"
+    }
   }
 };

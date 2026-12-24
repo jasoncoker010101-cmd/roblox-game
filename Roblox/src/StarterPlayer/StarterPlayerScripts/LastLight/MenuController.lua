@@ -43,10 +43,17 @@ local MENU_ITEMS = {
 	{ id = "credits", label = "CREDITS" },
 }
 
--- Ring the run speed off the stopping point rather than hard-coding it: the pair
--- then lands where the shot is composed however the timeline is retimed. The ease-out
--- covers half the slow-down window, so the distance is speed * (from + half window).
-local CHILD_RUN_SPEED = (M.childStopX - M.childStartX) / (TL.childSlowFrom + (TL.childStopAt - TL.childSlowFrom) * 0.5)
+-- Ring the run speed off the point where the pair has faded out, rather than
+-- hard-coding it: both children are then still inside the frame at the moment they
+-- go, however the timeline is retimed, instead of the second one drifting off the
+-- right edge where only one of them is visible.
+local CHILD_END_X = M.childEndX
+local CHILD_RUN_SPEED = (CHILD_END_X - M.childStartX) / TL.childFadeTo
+
+-- the crow's flight, matching CROW in menu.js
+local CROW_START_X = -44
+local CROW_GLIDE_SPEED = 126
+local CROW_BURST_SPEED = 258
 
 local MenuController = {}
 MenuController.__index = MenuController
@@ -69,6 +76,9 @@ function MenuController.new(input, audio, onBeginJourney: () -> ())
 	self.state = "menu" -- menu | settings | credits
 	self.selected = 1
 	self.childX = M.childStartX
+	self.giggleOn = false
+	self.giggleOff = false
+	self.crowSquawked = false
 	self.reducedMotion = false
 	self.settings = { music = true, shake = true }
 	self.settingIndex = 1
@@ -92,10 +102,24 @@ function MenuController:buildScene()
 		self.sky.ScaleType = Enum.ScaleType.Tile
 		self.sky.TileSize = UDim2.fromOffset(stage:s(Config.VW), stage:s(Config.VH))
 	end
+	-- The aged colourway of the same sky, laid over the living one and faded in as
+	-- the light leaves. Same picture, same position, only transparency changes: a
+	-- Roblox ImageLabel cannot be desaturated, so the colourway is baked art.
+	if id["env:skyForgotten"] ~= "" then
+		self.skyForgotten = stage:image(id["env:skyForgotten"], 0, 0, Config.VW, Config.VH, 1)
+		self.skyForgotten.SliceCenter = Rect.new(0, 0, Config.VW, Config.VH)
+		self.skyForgotten.ScaleType = Enum.ScaleType.Tile
+		self.skyForgotten.TileSize = UDim2.fromOffset(stage:s(Config.VW), stage:s(Config.VH))
+		self.skyForgotten.ImageTransparency = 1
+	end
 	if id["env:cityFar"] ~= "" then
 		-- a single baked layer, hazed at the top and dissolved on its right edge,
 		-- so it never tiles a visible repeat across the sky
 		self.city = stage:image(id["env:cityFar"], 0, 0, 340, 270, 2)
+	end
+	if id["env:cityFarForgotten"] ~= "" then
+		self.cityForgotten = stage:image(id["env:cityFarForgotten"], 0, 0, 340, 270, 2)
+		self.cityForgotten.ImageTransparency = 1
 	end
 
 	-- the lighthouse, standing on the ridge
@@ -145,6 +169,12 @@ function MenuController:buildScene()
 		self.grassBack.ScaleType = Enum.ScaleType.Tile
 		self.grassBack.TileSize = UDim2.fromOffset(stage:s(80), stage:s(24))
 	end
+	if id["env:grassForgotten"] ~= "" then
+		self.grassForgotten = stage:image(id["env:grassForgotten"], 0, M.ridgeY - 22, Config.VW, 24, 8)
+		self.grassForgotten.ScaleType = Enum.ScaleType.Tile
+		self.grassForgotten.TileSize = UDim2.fromOffset(stage:s(80), stage:s(24))
+		self.grassForgotten.ImageTransparency = 1
+	end
 
 	-- two children, the same 6-frame walk cycle the browser plays
 	local childSheet = AssetIds.sheets.childWalkDusk
@@ -175,7 +205,14 @@ function MenuController:buildScene()
 		-- no animator of its own: it copies the dusk label's frame, so the two can
 		-- never drift a frame apart mid-stride
 		lit.ImageRectSize = Vector2.new(litSheet.frameWidth, litSheet.frameHeight)
-		table.insert(self.children, { label = label, anim = anim, lit = lit, offset = (i - 1) * 34 })
+		-- the pool of light the beam leaves on the ground at their feet: the same
+		-- baked sprite the prototype draws, so the light lands identically in both
+		local glow = nil
+		if id["env:glow"] ~= "" then
+			glow = stage:image(id["env:glow"], 0, 0, 32, 20, 9)
+			glow.ImageTransparency = 1
+		end
+		table.insert(self.children, { label = label, anim = anim, lit = lit, glow = glow, offset = (i - 1) * 34 })
 	end
 
 	self.grassFront = nil
@@ -183,6 +220,21 @@ function MenuController:buildScene()
 		self.grassFront = stage:image(id["env:grass"], 0, M.ridgeY - 4, Config.VW, 24, 10)
 		self.grassFront.ScaleType = Enum.ScaleType.Tile
 		self.grassFront.TileSize = UDim2.fromOffset(stage:s(80), stage:s(24))
+	end
+
+	-- the crow crosses in front of the dark, so it sits above the night overlay
+	if id["crowFly"] ~= "" then
+		local crowSheet = AssetIds.sheets.crowFly
+		self.crow = stage:image(
+			id["crowFly"],
+			CROW_START_X,
+			M.crowBaseY,
+			crowSheet.frameWidth,
+			crowSheet.frameHeight,
+			32
+		)
+		self.crow.ImageRectSize = Vector2.new(crowSheet.frameWidth, crowSheet.frameHeight)
+		self.crow.Visible = false
 	end
 
 	-- darkness, ember, then interface
@@ -236,6 +288,12 @@ local CREDIT_LINES = {
 	"MUSIC",
 	"Pascal Belisle (thetoadz)",
 	"  rpg_village02 - attribution required",
+	"",
+	"SOUND",
+	"Children laughing - tuhinpaul (CC0)",
+	"  freesound.org",
+	"Crow caw - zeroisnotnull (CC0)",
+	"  OpenGameArt.org",
 	"",
 	"TYPE",
 	"Silkscreen - Jason Kottke (SIL OFL 1.1)",
@@ -379,6 +437,82 @@ function MenuController:lightLevel(): number
 	return 0
 end
 
+-- The lamp turns about a vertical axis. For half of every turn the beam is facing
+-- away from the camera, so it is not drawn at all: that dark half is what makes it
+-- read as turning instead of swinging up and down like a searchlight. The sweep
+-- direction alternates each pass, the way a real lamp going round does.
+-- Returns the beam angle in radians and its power (0 at the edges of the pass).
+function MenuController:beamState(): (number?, number)
+	local u = self.t / TL.beamTurn + TL.beamPhase
+	local cycle = math.floor(u)
+	local frac = u - cycle
+	if frac >= 0.5 then
+		return nil, 0
+	end
+	local sPos = frac * 2
+	local dir = (cycle % 2 == 0) and 1 or -1
+	local angle
+	if dir > 0 then
+		angle = 0.24 + 0.82 * sPos
+	else
+		angle = 1.06 - 0.82 * sPos
+	end
+	local power = math.pow(math.sin(math.pi * sPos), 0.55)
+	return angle, power
+end
+
+-- 1 until the fade starts, then linear to 0. They keep running the whole way.
+function MenuController:childFade(): number
+	local t = self.t
+	if t <= TL.childFadeFrom then
+		return 1
+	end
+	return math.clamp(1 - (t - TL.childFadeFrom) / (TL.childFadeTo - TL.childFadeFrom), 0, 1)
+end
+
+-- The crow's path is an analytic function of time, not an integrated velocity, so
+-- this matches the prototype's crowX/crowY for the same second.
+function MenuController:crowX(): number
+	local tau = self.t - TL.crowFrom
+	if tau <= 0 then
+		return CROW_START_X
+	end
+	local flapAt = TL.crowFlap - TL.crowFrom
+	return CROW_START_X + CROW_GLIDE_SPEED * tau + CROW_BURST_SPEED * math.max(0, tau - flapAt)
+end
+
+function MenuController:crowY(): number
+	local tau = self.t - TL.crowFrom
+	local flapAt = TL.crowFlap - TL.crowFrom
+	local lift = math.clamp((tau - flapAt) / 1.2, 0, 1)
+	return M.crowBaseY - 9 * lift
+end
+
+-- 0 glide, 1 wing up, 2 wing down, 3 wing up + beak open, 4 wing down + beak open,
+-- 5 glide + beak open. It beats once: up, down, then holds the glide with the beak
+-- still open while the squawk rings out.
+function MenuController:crowFrame(): number
+	local d = self.t - TL.crowFlap
+	if d < 0 then
+		return 0
+	elseif d < 0.09 then
+		return 3
+	elseif d < 0.18 then
+		return 4
+	elseif d < 0.34 then
+		return 5
+	end
+	return 0
+end
+
+-- How far the place has slid into its forgotten state. It follows the light rather
+-- than its own clock: once the lamp is out the world drains of colour and stops,
+-- and it does not come back during the opening. Same numbers as the prototype.
+function MenuController:forgotten(): number
+	local k = math.clamp((self.t - TL.darkPlungeEnd) / 1.7, 0, 1)
+	return smoothstep(k)
+end
+
 function MenuController:darknessLevel(): number
 	local t = self.t
 	if t < TL.flickerEnd then
@@ -405,7 +539,8 @@ function MenuController:beamHit(
 	len: number,
 	spread: number,
 	px: number,
-	py: number
+	py: number,
+	power: number
 ): number
 	local vx = px - lampX
 	local vy = py - lampY
@@ -421,16 +556,37 @@ function MenuController:beamHit(
 	local half = math.atan(spread * 0.6)
 	local across = math.clamp(1 - (ang - half * 0.3) / (half * 0.7), 0, 1)
 	local reach = math.clamp(1 - (d - len * 0.45) / (len * 0.55), 0, 1)
-	return smoothstep(across) * reach * self:lightLevel()
+	return smoothstep(across) * reach * power * self:lightLevel()
 end
 
-function MenuController:childSpeed(): number
+-- Sound cues are started and faded here rather than in the draw pass, so the same
+-- numbers drive the browser's per-frame volume and this build's Sound.Volume.
+function MenuController:updateAudio()
 	local t = self.t
-	if t < TL.childSlowFrom then
-		return CHILD_RUN_SPEED
+	local audio = self.audio
+	if not audio then
+		return
 	end
-	local k = math.clamp((t - TL.childSlowFrom) / (TL.childStopAt - TL.childSlowFrom), 0, 1)
-	return CHILD_RUN_SPEED * (1 - smoothstep(k))
+
+	-- children laughing, fading out with them
+	if t >= TL.giggleFrom and t <= TL.childFadeTo + 0.15 then
+		if not self.giggleOn then
+			self.giggleOn = true
+			audio:play("giggle")
+		end
+		local rise = math.clamp((t - TL.giggleFrom) / 0.9, 0, 1)
+		audio:setVolume("giggle", 0.55 * rise * self:childFade())
+	elseif self.giggleOn and not self.giggleOff and t > TL.childFadeTo + 0.15 then
+		self.giggleOff = true
+		audio:stop("giggle")
+	end
+
+	-- one squawk, on the wing beat
+	if not self.crowSquawked and t >= TL.crowFlap then
+		self.crowSquawked = true
+		audio:play("crow")
+		audio:setVolume("crow", 0.85)
+	end
 end
 
 -- ---------------------------------------------------------------- update
@@ -448,21 +604,24 @@ function MenuController:update(dt: number)
 	end
 
 	-- The tower stands at the right edge with the whole scene to its left, so the
-	-- light rakes down and up across that side only. Identical maths to the
-	-- prototype's beamGeometry: the angle is the real angle on screen (no vertical
-	-- squash), or the light lands somewhere other than where it is aimed.
+	-- light rakes across that side only. Identical maths to the prototype's
+	-- beamGeometry: the angle is the real angle on screen (no vertical squash), or
+	-- the light lands somewhere other than where it is aimed.
 	local lampX = M.lighthouseX + M.lighthouseLampX
 	local lampY = M.lighthouseBaseY - M.lighthouseFrameH + M.lighthouseLampY
-	local sweep = math.sin(t * 1.3) * 0.38 + 0.42 -- 0.04 to 0.80 radians down
-	local spread = 0.125 + 0.04 * math.abs(sweep)
-	local len = 272
-	local dirX = -math.cos(sweep)
-	local dirY = math.sin(sweep)
-	local tipX = lampX + dirX * len
-	local tipY = lampY + dirY * len
+	local angle, power = self:beamState()
+	local spread, len, dirX, dirY, tipX, tipY = 0, 268, 0, 0, 0, 0
+	if angle then
+		spread = 0.13 + 0.03 * math.abs(math.sin(angle))
+		dirX = -math.cos(angle)
+		dirY = math.sin(angle)
+		tipX = lampX + dirX * len
+		tipY = lampY + dirY * len
+	end
 
 	for i, b in ipairs(self.beam) do
-		if light <= 0.02 then
+		-- half of every turn the lamp faces away, and then there is no beam at all
+		if angle == nil or light * power <= 0.02 then
 			b.Visible = false
 		else
 			b.Visible = true
@@ -473,7 +632,9 @@ function MenuController:update(dt: number)
 			local cx = (lampX + tipX) * 0.5
 			local cy = (lampY + tipY) * 0.5
 			b.Position = UDim2.fromOffset(stage:s(cx) - stage:s(len) / 2, stage:s(cy) - math.max(2, stage:s(w * 2)) / 2)
-			b.BackgroundTransparency = 0.9 - (light * 0.16) - i * 0.01
+			-- the cone fades in and out through each pass, exactly like the
+			-- prototype scaling its alpha by the beam power
+			b.BackgroundTransparency = 1 - math.clamp((0.10 + light * 0.16) * power - i * 0.01, 0, 1)
 		end
 	end
 
@@ -487,32 +648,79 @@ function MenuController:update(dt: number)
 		g.BackgroundTransparency = 0.9 - light * 0.12 - i * 0.02
 	end
 
-	-- Children: they run in, slow as the light fails, stand still, and then they are
-	-- simply not there. No walking off the edge and no long dissolve, because the
-	-- disappearance is the beat the whole opening is built on.
-	local speed = self:childSpeed()
-	if speed > 0.5 then
-		self.childX += speed * dt
-	end
-	local vanished = t >= TL.childVanishAt
+	-- Children: they run the whole time and thin out of the world mid-stride. No
+	-- stopping, no walking off the edge, no long dissolve in place: the fade is the
+	-- beat, and the walk cycle keeps going underneath it.
+	self.childX += CHILD_RUN_SPEED * dt
+	local alpha = self:childFade()
+	local forgotten = self:forgotten()
 	for i, child in ipairs(self.children) do
 		local x = self.childX + child.offset
 		local y = M.ridgeY - AssetIds.sheets.childWalkDusk.frameHeight + 7 + (i == 2 and 2 or 0)
-		child.label.Visible = not vanished
-		child.lit.Visible = not vanished
-		if vanished then
-			child.lit.ImageTransparency = 1
+		if alpha <= 0.01 then
+			child.label.Visible = false
+			child.lit.Visible = false
+			if child.glow then
+				child.glow.Visible = false
+			end
 		else
+			child.label.Visible = true
+			child.lit.Visible = true
 			child.label.Position = UDim2.fromOffset(stage:s(x), stage:s(y))
+			child.label.ImageTransparency = 1 - alpha
 			child.lit.Position = child.label.Position
-			child.anim:update(dt, math.max(0, speed / CHILD_RUN_SPEED))
+			-- always the full walk cycle: the speed of the animation no longer
+			-- changes with anything, because they never slow down
+			child.anim:update(dt, 1)
 			-- the lit copy always shows the frame the dusk copy is on
 			child.lit.ImageRectOffset = child.label.ImageRectOffset
-			-- 0..1: how squarely the beam is falling on this child's torso
-			local hit = self:beamHit(lampX, lampY, dirX, dirY, len, spread, x + 11, y + 8)
-			child.lit.ImageTransparency = 1 - hit
+			local hit = 0
+			if angle then
+				hit = self:beamHit(lampX, lampY, dirX, dirY, len, spread, x + 11, y + 8, power)
+			end
+			local strength = math.pow(hit, 0.75) * alpha
+			child.lit.Visible = strength > 0.01
+			child.lit.ImageTransparency = 1 - strength
+			-- the pool of light on the ground at their feet: the same baked sprite
+			-- the prototype draws, so the light lands the same way in both builds
+			if child.glow then
+				child.glow.Visible = strength > 0.01
+				child.glow.Position = UDim2.fromOffset(
+					stage:s(x + 11 - 16),
+					stage:s(y + AssetIds.sheets.childWalkDusk.frameHeight - 8)
+				)
+				child.glow.ImageTransparency = 1 - math.clamp(0.62 * strength, 0, 1)
+			end
 		end
 	end
+
+	-- the crow: glides, beats its wings once, throws itself forward
+	if self.crow then
+		local cx = self:crowX()
+		if t < TL.crowFrom or cx > Config.VW + 6 then
+			self.crow.Visible = false
+		else
+			self.crow.Visible = true
+			self.crow.Position = UDim2.fromOffset(stage:s(cx), stage:s(self:crowY()))
+			local sheet = AssetIds.sheets.crowFly
+			self.crow.ImageRectOffset = Vector2.new(self:crowFrame() * sheet.frameWidth, 0)
+		end
+	end
+
+	-- the world draining into its forgotten colourway
+	if self.skyForgotten then
+		self.skyForgotten.ImageTransparency = 1 - forgotten
+		self.skyForgotten.Position = self.sky.Position
+	end
+	if self.cityForgotten then
+		self.cityForgotten.ImageTransparency = 1 - forgotten
+	end
+	if self.grassForgotten then
+		self.grassForgotten.ImageTransparency = 1 - forgotten
+	end
+
+	-- sound: the children's laughing thins out with them, and the crow squawks once
+	self:updateAudio()
 
 	-- darkness overlay
 	self.darkness.BackgroundTransparency = 1 - (0.72 * dark + 0.2 * dark)

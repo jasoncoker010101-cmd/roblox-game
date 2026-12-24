@@ -20,6 +20,8 @@ function AudioController.new()
 	self.sounds = {}
 	self:load("music", AssetIds.sounds.music, true)
 	self:load("lantern", AssetIds.sounds.lantern, false)
+	self:load("giggle", AssetIds.sounds.giggle, true)
+	self:load("crow", AssetIds.sounds.crow, false)
 	return self
 end
 
@@ -40,6 +42,15 @@ function AudioController:play(name: string)
 	local sound = self.sounds[name]
 	if sound then
 		sound:Play()
+	end
+end
+
+-- Volume is set per frame by whoever owns a fade, which is the same thing the
+-- browser does to its Audio element, so a fade sounds the same in both builds.
+function AudioController:setVolume(name: string, volume: number)
+	local sound = self.sounds[name]
+	if sound then
+		sound.Volume = math.clamp(volume, 0, 1)
 	end
 end
 

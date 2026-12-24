@@ -360,6 +360,81 @@
     }
   };
 
+  // ---------------------------------------------------------------- sound
+  // One clip per cue, addressed by the key in the manifest's "sounds" table so
+  // the Luau build can play the same cue off AssetIds.sounds[key]. Volume is
+  // set per frame by whoever owns the cue (a fade, a squawk), which is exactly
+  // what Sound.Volume does in Roblox.
+  //
+  // Browsers refuse to start audio before the player touches the page, so a
+  // refused play is remembered and retried on the first key press or tap.
+  var Sound = {
+    paths: {},
+    clips: {},
+    blocked: false,
+    init: function (manifest) {
+      var self = this;
+      var sounds = (manifest && manifest.sounds) || {};
+      Object.keys(sounds).forEach(function (key) {
+        self.paths[key] = sounds[key].file;
+      });
+      var retry = function () {
+        if (!self.blocked) return;
+        self.blocked = false;
+        Object.keys(self.clips).forEach(function (key) {
+          var clip = self.clips[key];
+          if (clip.wanted && clip.paused) clip.play().catch(function () {});
+        });
+      };
+      window.addEventListener("pointerdown", retry);
+      window.addEventListener("keydown", retry);
+    },
+    clip: function (key) {
+      if (!this.paths[key]) return null;
+      if (!this.clips[key]) {
+        var audio = new Audio(ASSET_BASE + this.paths[key]);
+        audio.preload = "auto";
+        this.clips[key] = audio;
+      }
+      return this.clips[key];
+    },
+    play: function (key, opts) {
+      opts = opts || {};
+      var clip = this.clip(key);
+      if (!clip) return null;
+      var self = this;
+      clip.loop = !!opts.loop;
+      clip.volume = opts.volume === undefined ? 1 : clamp(opts.volume, 0, 1);
+      clip.wanted = true;
+      try {
+        clip.currentTime = 0;
+      } catch (e) {}
+      var p = clip.play();
+      if (p && p.catch) {
+        p.catch(function () {
+          self.blocked = true;
+        });
+      }
+      return clip;
+    },
+    setVolume: function (key, volume) {
+      var clip = this.clips[key];
+      if (clip) clip.volume = clamp(volume, 0, 1);
+    },
+    stop: function (key) {
+      var clip = this.clips[key];
+      if (!clip) return;
+      clip.wanted = false;
+      clip.pause();
+    },
+    isPlaying: function (key) {
+      var clip = this.clips[key];
+      return !!(clip && !clip.paused);
+    }
+  };
+
+  Sound.init(window.TLL_MANIFEST);
+
   window.TLL = {
     VW: VW,
     VH: VH,
@@ -371,6 +446,7 @@
     mulberry32: mulberry32,
     Input: Input,
     Assets: Assets,
+    Sound: Sound,
     Text: Text,
     Draw: Draw,
     App: App,

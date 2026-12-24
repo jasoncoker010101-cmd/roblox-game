@@ -25,12 +25,27 @@
     darkPlungeEnd: 8.9,
     darkPlungeTo: 0.78,
     darkEnd: 10.9, // world fades to night
-    childSlowFrom: 7.4,
-    childStopAt: 7.9, // they are standing still before the light goes
-    childVanishAt: 9.0, // and then they are simply not there
+    // They do not stop and they do not walk off the edge: they keep running and
+    // thin out of the world mid-stride, so the disappearance is something that
+    // happens to them rather than something they do.
+    childFadeFrom: 8.35,
+    childFadeTo: 9.25,
+    // The children are heard before they are understood: soft laughing under the
+    // calm light, thinning out with them when the world takes them.
+    giggleFrom: 1.0,
+    // The crow crosses once the light is gone. It glides, then beats its wings
+    // once and throws itself forward with a squawk.
+    crowFrom: 9.0,
+    crowFlap: 9.55,
     titleAt: 10.3,
     menuAt: 11.3,
-    interactiveAt: 11.8
+    interactiveAt: 11.8,
+    // The lamp turns about a vertical axis, so the beam sweeps across the frame,
+    // goes round the back of the tower and is gone, then comes back. Phased so one
+    // pass rakes over the children just as they stop walking, seconds before the
+    // light dies.
+    beamTurn: 3.7,
+    beamPhase: 0.02
   };
 
   // The children enter from off the left edge and halt in the open meadow, with
@@ -38,12 +53,11 @@
   // means the pair lands where the shot is composed no matter how the timeline is
   // retimed, instead of drifting off the right edge where only one is visible.
   var CHILD_START_X = -34;
-  var CHILD_STOP_X = 300;
-  // integral of the ease-out below is half of the slow-down window, so the
-  // distance covered is speed * (childSlowFrom + half the window)
-  var CHILD_RUN_SPEED =
-    (CHILD_STOP_X - CHILD_START_X) /
-    (TL.childSlowFrom + (TL.childStopAt - TL.childSlowFrom) * 0.5);
+  // Where the pair is when the last of them has faded out. Ringing the run speed
+  // off this point means both children are still inside the frame at the moment
+  // they go, however the timeline is retimed.
+  var CHILD_END_X = 290;
+  var CHILD_RUN_SPEED = (CHILD_END_X - CHILD_START_X) / TL.childFadeTo;
 
   // --- layout -------------------------------------------------------------
   var RIDGE_Y = 214; // top of the foreground ridge
@@ -81,6 +95,12 @@
     "Pascal Belisle (thetoadz)",
     "  rpg_village02 - attribution required",
     "",
+    "SOUND",
+    "Children laughing - tuhinpaul (CC0)",
+    "  freesound.org",
+    "Crow caw - zeroisnotnull (CC0)",
+    "  OpenGameArt.org",
+    "",
     "TYPE",
     "Silkscreen - Jason Kottke (SIL OFL 1.1)",
     "",
@@ -109,6 +129,9 @@
   MenuScene.prototype.enter = function () {
     this.t = 0;
     this.childX = CHILD_START_X;
+    this.giggleOn = false;
+    this.giggleOff = false;
+    this.crowSquawked = false;
   };
 
   // ------------------------------------------------------------ update
@@ -116,6 +139,7 @@
     var i = T.Input;
     this.t += dt;
     this.childX += this.childSpeed() * dt;
+    this.updateAudio();
 
     if (this.state === "intro") {
       // The opening is not skippable while the light still burns: it is the
@@ -245,6 +269,14 @@
     return TL.darkPlungeTo + (1 - TL.darkPlungeTo) * T.smoothstep(k);
   };
 
+  // How far the place has slid into its forgotten state. It follows the light
+  // rather than its own clock: once the lamp is out, the world drains of colour
+  // and stops, and it never comes back during the opening.
+  MenuScene.prototype.forgotten = function () {
+    var k = T.clamp((this.t - TL.darkPlungeEnd) / 1.7, 0, 1);
+    return T.smoothstep(k);
+  };
+
   // ------------------------------------------------------------ draw
   MenuScene.prototype.draw = function (ctx, app) {
     var A = T.Assets;
@@ -257,12 +289,17 @@
 
     // --- sky and distant city -------------------------------------------
     var drift = this.settings.reducedMotion ? 0 : t * 2.0;
+    // the aged colourway is laid over the living one and faded in, so the world
+    // visibly drains rather than switching state
+    var forg = this.forgotten();
     D.tileX(ctx, A.img("env:sky"), drift, 0, VW);
+    if (forg > 0.01) D.tileX(ctx, A.img("env:skyForgotten"), drift, 0, VW, { alpha: forg });
     // The far town is a single baked layer: hazed toward the sky at the top and
     // dissolved on its right edge, so it settles into the left of the frame and
     // leaves open dusk sky for the lighthouse instead of tiling a visible
     // repeat across the screen.
     D.image(ctx, A.img("env:cityFar"), 0, 0);
+    if (forg > 0.01) D.image(ctx, A.img("env:cityFarForgotten"), 0, 0, { alpha: forg });
 
     // --- the lighthouse --------------------------------------------------
     var lh = A.sheet("lighthouse");
@@ -275,7 +312,8 @@
     this.lampY = lampY;
 
     // beam first, so the tower silhouette sits over its origin
-    if (light > 0.02) this.drawBeam(ctx, lampX, lampY, light);
+    var beam = this.beamGeometry(lampX, lampY);
+    if (light * beam.power > 0.02) this.drawBeam(ctx, beam, light);
 
     D.sprite(ctx, li, lh.frameWidth, lh.frameHeight, 0, LIGHTHOUSE.x, LIGHTHOUSE.baseY - lh.frameHeight);
 
@@ -312,6 +350,11 @@
     if (grass) {
       // the meadow the children run through, behind them
       D.tileX(ctx, grass, gOff, RIDGE_Y - grass.height + 2, VW, { alpha: 0.95 });
+      if (forg > 0.01) {
+        D.tileX(ctx, A.img("env:grassForgotten"), gOff, RIDGE_Y - grass.height + 2, VW, {
+          alpha: 0.95 * forg
+        });
+      }
     }
 
     this.drawChildren(ctx);
@@ -332,6 +375,8 @@
       // a last wash of cold night air
       D.rect(ctx, 0, 0, VW, VH, "rgba(10,6,22," + 0.2 * dark + ")");
     }
+    // the bird crosses in front of the dark, so it is drawn after the night wash
+    this.drawCrow(ctx);
     D.vignette(ctx, 0.5);
 
     // --- interface -------------------------------------------------------
@@ -353,7 +398,7 @@
     }
 
     // small honest build stamp so nobody mistakes this for the finished game
-    T.Text.draw(ctx, "PROTOTYPE 0.3.0", VW - 6, VH - 12, {
+    T.Text.draw(ctx, "PROTOTYPE 0.4.0", VW - 6, VH - 12, {
       size: 8,
       align: "right",
       color: "rgba(244,234,214,0.28)"
@@ -363,21 +408,43 @@
   // One description of the beam, used both to draw it and to work out whether it
   // is falling on a child. Two copies of this maths would drift apart and the
   // light would visibly miss the figure it is meant to be lighting.
+  // A lighthouse lamp turns about a vertical axis. It does not bob up and down:
+  // the beam swings across the frame, goes round the back of the tower where it
+  // cannot be seen at all, and comes back. That dark half of the turn is what makes
+  // it read as a turning lamp, so it is part of the timing, not an accident.
+  MenuScene.prototype.beamState = function () {
+    var u = this.t / TL.beamTurn + TL.beamPhase;
+    var cycle = Math.floor(u);
+    var frac = u - cycle;
+    var visible = frac < 0.5;
+    var s = visible ? frac * 2 : 0; // 0..1 across the half of the turn we can see
+    // alternate the direction each turn, the way a real rotation would rake back
+    // the other way on the next pass
+    var dir = cycle % 2 === 0 ? 1 : -1;
+    return {
+      visible: visible,
+      // eases in and out at the edges of the pass so the light does not pop
+      power: visible ? Math.pow(Math.sin(Math.PI * s), 0.55) : 0,
+      angle: dir > 0 ? 0.24 + 0.82 * s : 1.06 - 0.82 * s
+    };
+  };
+
+  // One description of the beam, used both to draw it and to work out whether it
+  // is falling on a child. Two copies of this maths would drift apart and the
+  // light would visibly miss the figure it is meant to be lighting.
   MenuScene.prototype.beamGeometry = function (x, y) {
-    // The tower stands at the right edge with the whole scene to its left, so the
-    // beam sweeps down and up across that side only. A sweep that also swung out
-    // to the right would spend half its time off the frame, and the point of the
-    // motion is that the light keeps raking back over the ridge.
-    var sweep = Math.sin(this.t * 1.3) * 0.38 + 0.42; // 0.04 to 0.80 radians down
+    var st = this.beamState();
     return {
       x: x,
       y: y,
       // no vertical squash: the beam is aimed, so its angle has to be the real
       // angle on screen or the light lands somewhere other than where it is aimed
-      dx: -Math.cos(sweep),
-      dy: Math.sin(sweep),
-      len: 272,
-      spread: 0.125 + 0.04 * Math.abs(sweep)
+      dx: -Math.cos(st.angle),
+      dy: Math.sin(st.angle),
+      len: 268,
+      spread: 0.13 + 0.03 * Math.abs(Math.sin(st.angle)),
+      // how much light the lamp is actually throwing our way this instant
+      power: st.power
     };
   };
 
@@ -398,11 +465,12 @@
     var half = Math.atan(b.spread * 0.6);
     var across = T.clamp(1 - (ang - half * 0.3) / (half * 0.7), 0, 1);
     var reach = T.clamp(1 - (d - b.len * 0.45) / (b.len * 0.55), 0, 1);
-    return T.smoothstep(across) * reach * this.lightLevel();
+    return T.smoothstep(across) * reach * b.power * this.lightLevel();
   };
 
-  MenuScene.prototype.drawBeam = function (ctx, x, y, light) {
-    var b = this.beamGeometry(x, y);
+  MenuScene.prototype.drawBeam = function (ctx, b, light) {
+    var x = b.x;
+    var y = b.y;
     var len = b.len;
     var spread = b.spread;
     var tipX = b.x + b.dx * len;
@@ -411,13 +479,13 @@
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     var layers = [
-      { w: 1.0, a: 0.13 },
-      { w: 0.62, a: 0.18 },
-      { w: 0.28, a: 0.24 }
+      { w: 1.0, a: 0.16 },
+      { w: 0.62, a: 0.22 },
+      { w: 0.28, a: 0.3 }
     ];
     for (var i = 0; i < layers.length; i++) {
       var L = layers[i];
-      ctx.globalAlpha = L.a * light;
+      ctx.globalAlpha = L.a * light * b.power;
       var g = ctx.createLinearGradient(x, y, tipX, tipY);
       g.addColorStop(0, "rgba(255,236,190,1)");
       g.addColorStop(0.55, "rgba(255,196,110,0.5)");
@@ -434,17 +502,21 @@
   };
 
   MenuScene.prototype.childSpeed = function () {
+    return CHILD_RUN_SPEED;
+  };
+
+  // 0..1 - how much of the pair is still in the world. They thin out while they
+  // are still running, so the disappearance never reads as something they decided
+  // to do: no stopping, no turning, no walking off the edge.
+  MenuScene.prototype.childFade = function () {
     var t = this.t;
-    if (t < TL.childSlowFrom) return CHILD_RUN_SPEED;
-    var k = T.clamp((t - TL.childSlowFrom) / (TL.childStopAt - TL.childSlowFrom), 0, 1);
-    return CHILD_RUN_SPEED * (1 - T.smoothstep(k));
+    if (t <= TL.childFadeFrom) return 1;
+    return T.clamp(1 - (t - TL.childFadeFrom) / (TL.childFadeTo - TL.childFadeFrom), 0, 1);
   };
 
   MenuScene.prototype.drawChildren = function (ctx) {
-    // Snuffed out with the light. No walking off the edge, no long dissolve:
-    // they are standing there, and then they are not, which is the beat the
-    // whole opening is built on.
-    if (this.t >= TL.childVanishAt) return;
+    var alpha = this.childFade();
+    if (alpha <= 0.01) return;
 
     var A = T.Assets;
     var D = T.Draw;
@@ -456,10 +528,11 @@
     var litImg = A.img("childWalkLit");
 
     var t = this.t;
-    var moving = this.childSpeed() > 2;
-    var i1 = moving ? Math.floor(t * 10) % sheet.frames : 0;
-    var i2 = moving ? Math.floor(t * 10 + 3) % sheet.frames : 0;
-    var bob = moving && Math.sin(t * 10) > 0 ? 0 : 1;
+    // they are always running: the walk cycle is what sells that they are still
+    // going when the world takes them
+    var i1 = Math.floor(t * 10) % sheet.frames;
+    var i2 = Math.floor(t * 10 + 3) % sheet.frames;
+    var bob = Math.sin(t * 10) > 0 ? 0 : 1;
 
     var c1x = this.childX;
     var c1y = RIDGE_Y - sheet.frameHeight + 7 - bob;
@@ -472,17 +545,105 @@
       var cx = pairs[p][0];
       var cy = pairs[p][1];
       var frame = pairs[p][2];
-      D.sprite(ctx, img, sheet.frameWidth, sheet.frameHeight, frame, cx, cy, { alpha: 1 });
+      D.sprite(ctx, img, sheet.frameWidth, sheet.frameHeight, frame, cx, cy, { alpha: alpha });
       if (b && litImg) {
         // torso height, so the beam lights them where the light actually lands
         var hit = this.beamHit(b, cx + sheet.frameWidth / 2, cy + 8);
         if (hit > 0.01) {
-          D.sprite(ctx, litImg, litSheet.frameWidth, litSheet.frameHeight, frame, cx, cy, { alpha: hit });
+          var strength = Math.pow(hit, 0.75) * alpha;
+          // The light does not stop at the figure: it catches the ground at their
+          // feet too, which is what makes it read as light falling into the scene
+          // instead of a bright sprite switched on. The pool is a baked sprite, not
+          // an additive canvas light, because a Roblox ImageLabel cannot add light
+          // and both engines have to show the same picture.
+          var glow = A.img("env:glow");
+          if (glow) {
+            D.image(ctx, glow, cx + sheet.frameWidth / 2 - glow.width / 2, cy + sheet.frameHeight - 8, {
+              alpha: 0.62 * strength
+            });
+          }
+          D.sprite(ctx, litImg, litSheet.frameWidth, litSheet.frameHeight, frame, cx, cy, { alpha: strength });
         }
       }
     }
   };
 
+
+
+  // --- the crow ------------------------------------------------------------
+  // Its path is an analytic function of time, not an integrated velocity, so the
+  // Luau build can evaluate exactly the same position for the same second.
+  var CROW = {
+    startX: -44,
+    glideSpeed: 126, // px per second while gliding
+    burstSpeed: 258, // added speed once it has beaten its wings
+    baseY: 30
+  };
+
+  MenuScene.prototype.crowX = function () {
+    var tau = this.t - TL.crowFrom;
+    if (tau <= 0) return CROW.startX;
+    var flapAt = TL.crowFlap - TL.crowFrom;
+    return CROW.startX + CROW.glideSpeed * tau + CROW.burstSpeed * Math.max(0, tau - flapAt);
+  };
+
+  MenuScene.prototype.crowY = function () {
+    var tau = this.t - TL.crowFrom;
+    var flapAt = TL.crowFlap - TL.crowFrom;
+    // it lifts a little on the beat, then holds the new line
+    var lift = T.clamp((tau - flapAt) / 1.2, 0, 1);
+    return CROW.baseY - 9 * lift;
+  };
+
+  // 0 glide, 1 wing up, 2 wing down, 3 wing up + beak open, 4 wing down + beak
+  // open, 5 glide + beak open. It beats once: up, down, then holds the glide
+  // with the beak still open while the squawk rings out.
+  MenuScene.prototype.crowFrame = function () {
+    var d = this.t - TL.crowFlap;
+    if (d < 0) return 0;
+    if (d < 0.09) return 3;
+    if (d < 0.18) return 4;
+    if (d < 0.34) return 5;
+    return 0;
+  };
+
+  MenuScene.prototype.drawCrow = function (ctx) {
+    if (this.t < TL.crowFrom) return;
+    var x = this.crowX();
+    var sheet = T.Assets.sheet("crowFly");
+    var img = T.Assets.img("crowFly");
+    if (!sheet || !img) return;
+    if (x > VW + 6) return;
+    T.Draw.sprite(ctx, img, sheet.frameWidth, sheet.frameHeight, this.crowFrame(), x, this.crowY());
+  };
+
+  // --- sound ---------------------------------------------------------------
+  // Cues are started and faded here rather than inside the draw pass, so the
+  // same numbers drive Roblox's Sound.Volume.
+  MenuScene.prototype.updateAudio = function () {
+    var S = T.Sound;
+    if (!S) return;
+    var t = this.t;
+
+    // children laughing, fading out with them
+    if (t >= TL.giggleFrom && t <= TL.childFadeTo + 0.15) {
+      if (!this.giggleOn) {
+        this.giggleOn = true;
+        S.play("giggle", { loop: true, volume: 0 });
+      }
+      var rise = T.clamp((t - TL.giggleFrom) / 0.9, 0, 1);
+      S.setVolume("giggle", 0.55 * rise * this.childFade());
+    } else if (this.giggleOn && !this.giggleOff && t > TL.childFadeTo + 0.15) {
+      this.giggleOff = true;
+      S.stop("giggle");
+    }
+
+    // one squawk, on the wing beat
+    if (!this.crowSquawked && t >= TL.crowFlap) {
+      this.crowSquawked = true;
+      S.play("crow", { volume: 0.85 });
+    }
+  };
 
   MenuScene.prototype.drawTitle = function (ctx) {
     var age = this.t - TL.titleAt;

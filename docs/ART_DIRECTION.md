@@ -78,12 +78,48 @@ The tower is drawn art, authored pixel by pixel in `Tools/build_lighthouse.py` a
 base. It used to be assembled from another pack's tiles and read as a blocky
 pillar, which is exactly what the art rules here forbid.
 
+Its light turns. A real lamp goes round a shaft: for half of every turn the beam
+faces away from the camera and is not on screen at all, and the sweep direction
+alternates pass by pass. Before that it was a bar swinging up and down, which is
+what a searchlight does and what a lighthouse does not. The turn is timed so three
+passes read in the opening and the last one rakes the children just before the
+lamp dies.
+
 Its light is aimed, not decorative. One geometry description drives both the drawn
 beam and the question of what the beam is falling on, so the art and the maths
 cannot disagree. A child inside the light is drawn with a warm-graded colourway of
 the same walk frames, crossfaded by how squarely the light lands on them: the
 light visibly touches the figure it lights instead of the figure glowing on its
 own.
+
+## The forgotten colourway
+
+When the lamp goes out the world does not simply darken: it loses itself. The sky,
+the distant skyline and the grass each have a second baked image, the same picture
+pushed into a drained, cold, older colourway, and that version is crossfaded over
+the living one as the light leaves.
+
+It is baked art rather than a runtime filter because a Roblox `ImageLabel` cannot
+be desaturated or colour-graded: any filter would exist in the browser only, and
+the two builds would stop showing the same thing. Baking it keeps one picture, one
+crossfade, both engines.
+
+This is the visual half of what the Memory Lantern is about. The structural decay
+of the buildings, the broken roof, the missing windows, is not built yet and is not
+pretended to be: only the colourway exists.
+
+## The crow
+
+The crow that crosses when the dark arrives is original art, authored pixel by
+pixel with span tables in `Tools/build_crow.py`: a 40x24 six-frame sheet — glide,
+wing up, wing down, then the same beat with the beak open, then a glide with the
+beak still open as the squawk rings out. Ink outline, dusk rim light.
+
+It was authored because the alternative was worse. Three bird packs from
+OpenGameArt were opened and rejected: two are front-on ravens, one is a walking
+blackbird, and none of them is a bird crossing a night sky at this scale in this
+palette. A bird is the one thing in the opening that has to be seen clearly in
+silhouette for less than two seconds, so it had to be drawn for the shot.
 
 ## The chalk drawing
 
@@ -106,6 +142,9 @@ The Remembered the same wall shows it never was.
 - Smooth gradients pretending to be pixel art.
 - Mixed asset packs left at their native palettes and scales.
 - Geometric placeholders shipped as final artwork.
+- Additive canvas light that a Roblox `ImageLabel` cannot reproduce. Where the two
+  engines cannot share a blend mode, the light is baked as art instead (see the
+  light pool and the forgotten colourway above).
 
 The protagonist and the children are currently stand-ins from the sourced CC0
 packs. They are honest stand-ins with real animation frames, not placeholders

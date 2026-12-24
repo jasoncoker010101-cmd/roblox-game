@@ -249,6 +249,73 @@ def build_child_run() -> dict:
     }
 
 
+def forgotten_colourway(img: Image.Image) -> Image.Image:
+    """Colourway for the world once the light has gone out of it.
+
+    The brief describes the forgotten state as a place drained of its colour and
+    left looking old, and the slide into it has to happen on screen. Doing that
+    with a canvas filter would be one line in the browser and impossible in
+    Roblox, where an ImageLabel cannot be desaturated or multiplied, so the aged
+    state is baked here as a second colourway of the same picture and the engine
+    crossfades between the two. Same pixels, both engines, no shader.
+
+    Every pixel is pulled toward a cold violet, loses most of its warmth, drops a
+    step in value, and is quantised back onto a flat palette so it still reads as
+    pixel art rather than a washed-out photo.
+    """
+    img = img.convert("RGBA")
+    px = img.load()
+
+    def quant(v: float) -> int:
+        return max(0, min(255, int(round(v / 7.0)) * 7))
+
+    for y in range(img.height):
+        for x in range(img.width):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            lum = 0.299 * r + 0.587 * g + 0.114 * b
+            nr = lum * 0.46 + 12
+            ng = lum * 0.41 + 9
+            nb = lum * 0.62 + 24
+            px[x, y] = (quant(nr), quant(ng), quant(nb), a)
+    return img
+
+
+def build_glow() -> dict:
+    """A small warm pool of light, baked as stepped pixels.
+
+    Both engines need something to show where the beam lands on the ground. The
+    browser can add light additively with a canvas pass, but a Roblox ImageLabel
+    cannot blend additively, so the pool is baked as art once and drawn by both:
+    same picture, same position, only the alpha changes. Steps instead of a
+    gradient keep it in the same hand-drawn register as the rest of the game.
+    """
+    w, h = 32, 20
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    px = img.load()
+    cx, cy = (w - 1) / 2.0, (h - 1) / 2.0
+    steps = 4
+    for y in range(h):
+        for x in range(w):
+            dx = (x - cx) / cx
+            dy = (y - cy) / cy
+            d = (dx * dx + dy * dy) ** 0.5
+            if d >= 1:
+                continue
+            band = int((1 - d) * steps) / steps
+            if band <= 0:
+                continue
+            a = int(round(160 * band))
+            r = 255
+            g = int(190 - 30 * (1 - band))
+            b = int(140 - 60 * (1 - band))
+            px[x, y] = (r, g, b, a)
+    out = "sprites/env/glow.png"
+    img.save(os.path.join(ROOT, "Assets", out))
+    return {"glow": out}
+
+
 def build_parallax() -> dict:
     """Sky and city parallax layers, cropped to the 480x270 play frame."""
     out = {}
@@ -592,6 +659,19 @@ def main() -> None:
             "loop": True,
             "note": "the same walk frames graded as if caught in the lighthouse beam",
         },
+        "crowFly": {
+            "image": "sprites/props/crow-fly.png",
+            "frameWidth": png_size("sprites/props/crow-fly.png")[0] // 6,
+            "frameHeight": png_size("sprites/props/crow-fly.png")[1],
+            "frames": 6,
+            "fps": 12,
+            "loop": False,
+            "note": (
+                "frames 0-2 are glide, wing up, wing down with a closed beak; "
+                "3-5 repeat up/down/glide with the beak open for the squawk. "
+                "project-authored pixel art, see Tools/build_crow.py"
+            ),
+        },
         "lighthouse": {
             "image": "sprites/props/lighthouse.png",
             # read back from the PNG: the tower is authored at whatever size the
@@ -610,6 +690,18 @@ def main() -> None:
     env.update(build_foreground_silhouettes())
     env.update(build_houses())
     env.update(build_drawing())
+    env.update(build_glow())
+
+    # Second colourway for the places the light has left. Only the layers the
+    # opening actually shows get one, so the build stays honest about what is
+    # finished rather than baking variants nothing draws yet.
+    for key in ("sky", "cityFar", "grass"):
+        rel = env[key]
+        with Image.open(os.path.join(ROOT, "Assets", rel)) as src:
+            aged = forgotten_colourway(src)
+        aged_rel = rel.replace(".png", "-forgotten.png")
+        aged.save(os.path.join(ROOT, "Assets", aged_rel))
+        env[key + "Forgotten"] = aged_rel
 
     sizes = {}
     for name, rel in env.items():
@@ -627,6 +719,29 @@ def main() -> None:
         "sheets": sheets,
         "env": env,
         "envSizes": sizes,
+        # every sound the game plays, with the file path and the licence note
+        # the credits screen needs. Roblox uploads these same files by hand and
+        # keeps the ids in AssetIds.sounds, so both engines play the same cues.
+        "sounds": {
+            "giggle": {
+                "file": "audio/children-giggle.ogg",
+                "loop": True,
+                "note": "children laughing; fades out with them",
+                "credit": "giggling: tuhinpaul, CC0 (freesound.org/s/342838)",
+            },
+            "crow": {
+                "file": "audio/crow-caw.ogg",
+                "loop": False,
+                "note": "the crow's squawk as it flaps",
+                "credit": "crow caw: zeroisnotnull, CC0 (opengameart.org/content/crow-caw)",
+            },
+            "lantern": {
+                "file": "audio/lantern.ogg",
+                "loop": False,
+                "note": "memory lantern cue in the village",
+                "credit": "lantern cue: made for this project",
+            },
+        },
     }
 
     with open(os.path.join(ROOT, "Assets", "manifest.json"), "w") as fh:

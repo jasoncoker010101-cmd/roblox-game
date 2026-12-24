@@ -46,12 +46,14 @@ Config.Menu = {
 	lighthouseFrameW = 26,
 	lighthouseFrameH = 74,
 	childFeetY = 221,
-	-- The pair enters from off the left edge and halts in the open meadow with both
-	-- of them inside the frame. MenuController derives their run speed from these two
-	-- points and the timeline, so a retimed opening cannot send the second child off
-	-- the right edge again.
+	-- The pair enters from off the left edge and is still running when they fade
+	-- out, so both of them have to be inside the frame at the fade. MenuController
+	-- derives their run speed from these two points and the timeline, so a retimed
+	-- opening cannot send the second child off the right edge again.
 	childStartX = -34,
-	childStopX = 300,
+	childEndX = 290,
+	-- where the crow crosses, in virtual pixels from the top of the frame
+	crowBaseY = 30,
 	-- the lamp filament inside the lighthouse sprite: beams and glow leave from here
 	lighthouseLampX = 13,
 	lighthouseLampY = 13,
@@ -62,9 +64,22 @@ Config.Timeline = {
 	calmEnd = 6.0,       -- steady light, children running
 	flickerEnd = 8.2,    -- beam stutters and dies
 	darkEnd = 10.9,      -- world has gone dark
-	childSlowFrom = 7.4,
-	childStopAt = 7.9,   -- they are standing still before the light goes
-	childVanishAt = 9.0, -- and then they are simply not there
+	-- They never stop and they never walk off the edge: they keep running and thin
+	-- out of the world mid-stride, so the disappearance happens to them.
+	childFadeFrom = 8.35,
+	childFadeTo = 9.25,
+	-- the children are heard before they are understood, and the laughing thins
+	-- out with them
+	giggleFrom = 1.0,
+	-- the crow crosses once the light is gone: it glides, beats its wings once and
+	-- throws itself forward with a squawk
+	crowFrom = 9.0,
+	crowFlap = 9.55,
+	-- the lamp turns about a vertical axis, so the beam sweeps, goes round the back
+	-- of the tower and is gone, then comes back. Phased so a pass rakes over the
+	-- children just as they fade, seconds before the light dies.
+	beamTurn = 3.7,
+	beamPhase = 0.02,
 	-- The dark arrives all at once, the way a room does when the switch goes, then
 	-- keeps seeping until the scene is properly night.
 	darkPlungeEnd = 8.9,

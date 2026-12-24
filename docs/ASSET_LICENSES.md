@@ -72,6 +72,34 @@ are kept in `Assets/licenses/`.
 - Licence: original work made for this project, so it carries the project's own
   licence. No third-party rights involved.
 
+### The crow — original, made for this project
+- Authored pixel by pixel from span tables in `Tools/build_crow.py`: a 40x24
+  six-frame flight sheet, `crow-fly.png`. Frames are glide, wing up, wing down,
+  then wing up and wing down again with the beak open, then a glide with the beak
+  still open.
+- Not AI-generated, not a filtered image, not placed from a pack. Three bird packs
+  were opened from OpenGameArt and rejected before authoring this: two are
+  front-on ravens and one is a walking blackbird, so none of them is a bird
+  crossing a dark sky at 40 pixels and none shares this palette.
+- Licence: original work made for this project, so it carries the project's own
+  licence. No third-party rights involved.
+
+### The light pool and the forgotten colourways — original, made for this project
+- `sprites/env/glow.png` (32x20) is a stepped, baked pool of light, authored in
+  `Tools/build_assets.py` (`build_glow`).
+- `sprites/env/sky-forgotten.png`, `city-far-forgotten.png` and
+  `grass-dusk-forgotten.png` are the project's own sky, skyline and grass images
+  pushed into a drained colourway by `forgotten_colourway()`. The source of each
+  original remains the entry above it in this file (the sky, skyline and grass are
+  from the ansimuz and Gothicvania packs, all CC0), so the derived colourway
+  inherits that same CC0 status.
+- Baked rather than filtered at runtime on purpose: a Roblox `ImageLabel` cannot
+  add light or desaturate, so a runtime filter would exist in the browser only and
+  the two builds would stop showing the same thing. See
+  `docs/ART_DIRECTION.md`.
+- Licence: original work made for this project, with the CC0 source status above.
+  No third-party rights involved.
+
 ## Typeface
 
 ### Silkscreen — Jason Kottke
@@ -96,6 +124,32 @@ are kept in `Assets/licenses/`.
 - Credited in the in-game credits screen as "Pascal Belisle (thetoadz) —
   rpg_village02 — attribution required".
 - Used for: the looping village theme.
+
+### Children laughing — tuhinpaul
+- Source: https://freesound.org/s/342838
+- Licence: CC0 1.0 Universal (the uploader's stated licence on the source page).
+- Commercial use, modification, redistribution: all permitted. Attribution: not
+  required; credited anyway in the credits screen.
+- Used for: the two children laughing as they run the ridge in the opening, looped
+  and faded out with them (`Assets/audio/children-giggle.ogg`).
+- Changes: trimmed to the laugh, loop point smoothed, converted to Ogg Vorbis and
+  level-normalised for the mix.
+- Honest note: the file kept here is the public high-quality preview encode of the
+  sound, not the original uploader's WAV master, because the master needs a
+  signed-in download. The CC0 dedication covers the sound itself, so this does not
+  change the licence position, but the provenance of the file is the preview
+  encode and this record says so rather than implying otherwise.
+
+### Crow caw — zeroisnotnull
+- Source: https://opengameart.org/content/crow-caw
+- Licence: CC0 1.0 Universal (stated on the source page).
+- Commercial use, modification, redistribution: all permitted. Attribution: not
+  required; credited anyway in the credits screen.
+- Used for: the single squawk as the crow beats its wings
+  (`Assets/audio/crow-caw.ogg`).
+- Changes: trimmed to the single caw, converted to Ogg Vorbis, level-normalised.
+  The clip is roughly half a second, which is why the crow beats once and holds
+  the glide rather than flapping repeatedly.
 
 ### Lantern sound — project-generated
 - A short synthesised cue made for this project (`Assets/audio/lantern.ogg`).
