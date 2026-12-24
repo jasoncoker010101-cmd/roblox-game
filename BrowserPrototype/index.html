@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1013">
+  <meta name="description" content="THE LAST LIGHT — a pixel-art mystery adventure prototype.">
+  <title>THE LAST LIGHT</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="menu.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <div class="atmosphere" aria-hidden="true">
+      <div class="distant-glow"></div>
+      <div class="horizon"></div>
+      <div class="grain"></div>
+    </div>
+
+    <header class="topbar">
+      <a class="wordmark" href="#" aria-label="The Last Light home">TLL<span> / </span>PROTOTYPE</a>
+      <div class="build-label"><span class="status-dot"></span> PRE-ALPHA <span class="build-divider">|</span> 0.1.0</div>
+    </header>
+
+    <section class="menu-screen active" id="main-menu" aria-labelledby="game-title">
+      <div class="intro">
+        <p class="eyebrow"><span class="eyebrow-line"></span> A WORLD BETWEEN MEMORIES</p>
+        <h1 id="game-title">THE LAST<br><span>LIGHT</span><i class="title-period">.</i></h1>
+        <p class="tagline">Some things disappear.<br>Others are simply forgotten.</p>
+      </div>
+
+      <nav class="menu-actions" aria-label="Main menu">
+        <button class="menu-button primary" id="begin-button">
+          <span class="button-index">01</span><span>Begin journey</span><span class="button-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button class="menu-button" id="continue-button" disabled aria-describedby="continue-note">
+          <span class="button-index">02</span><span>Continue</span><span class="locked-label">NO SAVE</span>
+        </button>
+        <p class="menu-note" id="continue-note">Your story will appear here after a save exists.</p>
+        <button class="menu-button" id="settings-button">
+          <span class="button-index">03</span><span>Settings</span><span class="button-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button class="menu-button" id="credits-button">
+          <span class="button-index">04</span><span>Credits</span><span class="button-arrow" aria-hidden="true">↗</span>
+        </button>
+      </nav>
+
+      <footer class="menu-footer">
+        <span>WASD / ARROW KEYS <b>—</b> MOVE</span>
+        <span class="footer-center">A QUIET WORLD IS WAITING</span>
+        <span>© THE LAST LIGHT</span>
+      </footer>
+    </section>
+
+    <section class="menu-screen sub-screen" id="settings-screen" aria-labelledby="settings-title" hidden>
+      <div class="sub-heading">
+        <p class="eyebrow"><span class="eyebrow-line"></span> MAKE YOURSELF AT HOME</p>
+        <h2 id="settings-title">Settings<span>.</span></h2>
+        <p class="sub-copy">A few ways to shape the experience.</p>
+      </div>
+      <div class="settings-panel">
+        <label class="setting-row" for="brightness-control">
+          <span><strong>Menu brightness</strong><small>Adjust the atmosphere behind the menu.</small></span>
+          <span class="range-wrap"><input id="brightness-control" type="range" min="65" max="125" value="100"><output id="brightness-value" for="brightness-control">100%</output></span>
+        </label>
+        <div class="setting-row">
+          <span><strong>Reduced motion</strong><small>Slow or remove decorative movement.</small></span>
+          <label class="switch"><input id="motion-control" type="checkbox"><span class="switch-track"></span><span class="sr-only">Reduced motion</span></label>
+        </div>
+        <p class="settings-footnote">These are prototype menu settings. Gameplay and audio settings will be added with their systems.</p>
+      </div>
+      <button class="back-button" data-return><span aria-hidden="true">←</span> Back to menu</button>
+    </section>
+
+    <section class="menu-screen sub-screen" id="credits-screen" aria-labelledby="credits-title" hidden>
+      <div class="sub-heading">
+        <p class="eyebrow"><span class="eyebrow-line"></span> THE PEOPLE AND TOOLS BEHIND IT</p>
+        <h2 id="credits-title">Credits<span>.</span></h2>
+        <p class="sub-copy">An independent game project in development.</p>
+      </div>
+      <div class="credits-panel">
+        <div><span>PROJECT</span><strong>THE LAST LIGHT</strong></div>
+        <div><span>CREATED BY</span><strong>Project creator</strong></div>
+        <div><span>ART DIRECTION</span><strong>Original, artist-made pixel art only</strong></div>
+        <div><span>BUILD</span><strong>Browser prototype 0.1.0</strong></div>
+      </div>
+      <button class="back-button" data-return><span aria-hidden="true">←</span> Back to menu</button>
+    </section>
+
+    <section class="menu-screen sub-screen" id="next-screen" aria-labelledby="next-title" hidden>
+      <div class="sub-heading">
+        <p class="eyebrow"><span class="eyebrow-line"></span> THE FIRST LIGHT</p>
+        <h2 id="next-title">Not far now<span>.</span></h2>
+        <p class="sub-copy">The menu is ready. The first playable village is the next build.</p>
+      </div>
+      <div class="coming-soon">
+        <div class="coming-mark" aria-hidden="true"><span></span></div>
+        <p>This prototype does not contain the game world yet.</p>
+        <small>Next milestone: character movement, the village, and the Memory Lantern.</small>
+      </div>
+      <button class="back-button" data-return><span aria-hidden="true">←</span> Back to menu</button>
+    </section>
+
+    <div class="corner-coordinate" aria-hidden="true">35° N / 00° E</div>
+  </main>
+</body>
+</html>
