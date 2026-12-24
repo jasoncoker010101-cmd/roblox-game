@@ -66,6 +66,10 @@ as unproven.
 - It has not been opened in Roblox Studio in this environment, because Studio is
   not available here. No Luau file has been executed, and no scene has been
   rendered. Expect to fix things on first run.
+- The disabled Continue row now flashes "YOUR STORY WILL APPEAR HERE" in the same
+  footer line the input hint uses, with the hint standing down while it shows.
+  The browser build does this and was checked on screen; the Luau version of it
+  has not been run, because there is no Studio here.
 - It cannot run at all until the sprites are uploaded and their ids pasted into
   `AssetIds.images`. Until then the loaders return empty ids and the code draws
   nothing on purpose, so an un-uploaded asset looks missing rather than broken.

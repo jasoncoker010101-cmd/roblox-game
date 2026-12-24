@@ -505,12 +505,16 @@
       }
     }
 
-    T.Text.draw(ctx, "ARROWS MOVE   ENTER SELECT", VW / 2, VH - 24, {
-      size: 8,
-      align: "center",
-      color: "rgba(244,234,214,0.45)",
-      alpha: a
-    });
+    // The "your story will appear here" note uses this same footer line, so the
+    // hint stands down while the note is up rather than drawing through it.
+    if (!(this.noteTime > 0)) {
+      T.Text.draw(ctx, "ARROWS MOVE   ENTER SELECT", VW / 2, VH - 24, {
+        size: 8,
+        align: "center",
+        color: "rgba(244,234,214,0.45)",
+        alpha: a
+      });
+    }
   };
 
   MenuScene.prototype.drawPanel = function (ctx, x, y, w, h) {

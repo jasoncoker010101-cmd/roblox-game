@@ -68,6 +68,7 @@ function MenuController.new(input, audio, onBeginJourney: () -> ())
 	self.settings = { music = true, shake = true }
 	self.settingIndex = 1
 	self.creditsScroll = 0
+	self.noteTime = 0
 	self.stage = Stage.new("TLL_Menu")
 	self:buildScene()
 	return self
@@ -181,6 +182,11 @@ function MenuController:buildScene()
 
 	self.hint = stage:text("ARROWS MOVE   ENTER SELECT", 0, Config.VH - 24, 8, P.parchmentDim, 41)
 	self.hint.TextTransparency = 1
+
+	-- Says why a disabled row did nothing instead of leaving the player guessing.
+	-- Shares the hint's footer line, so only one of the two shows at a time.
+	self.note = stage:text("YOUR STORY WILL APPEAR HERE", 0, Config.VH - 24, 8, P.parchmentDim, 41)
+	self.note.TextTransparency = 1
 
 	-- Sub screens sit in the same world: a dark pane of the scene, not a web
 	-- modal. Same two settings rows and the same credit lines as the browser
@@ -479,6 +485,16 @@ function MenuController:update(dt: number)
 		end
 	end
 
+	-- The note and the input hint share one footer line, so the hint stands down
+	-- while the note is up. The browser build does the same.
+	if self.noteTime > 0 then
+		self.noteTime = math.max(0, self.noteTime - dt)
+		self.note.TextTransparency = 1 - math.clamp(self.noteTime, 0, 1)
+		self.hint.TextTransparency = 1
+	else
+		self.note.TextTransparency = 1
+	end
+
 	if t > TL.interactiveAt then
 		self:readMenuInput(dt)
 	end
@@ -534,7 +550,9 @@ function MenuController:readMenuInput(dt: number)
 
 	if input:wasPressed("confirm") then
 		local item = MENU_ITEMS[self.selected]
-		if item.id == "begin" then
+		if item.disabled then
+			if item.note then self.noteTime = 2.2 end
+		elseif item.id == "begin" then
 			self.onBeginJourney()
 		elseif item.id == "settings" then
 			self.state = "settings"
