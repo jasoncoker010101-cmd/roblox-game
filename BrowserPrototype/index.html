@@ -8,6 +8,7 @@
   <title>THE LAST LIGHT</title>
   <link rel="stylesheet" href="styles.css">
   <script src="menu.js" defer></script>
+  <script src="village.js" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -101,6 +102,12 @@
       <button class="back-button" data-return><span aria-hidden="true">←</span> Back to menu</button>
     </section>
 
+    <section id="village-screen" hidden aria-label="Playable village prototype">
+      <div class="village-heading"><span>THE HOLLOW VILLAGE</span><strong id="village-status">LANTERN OFF</strong></div>
+      <div class="village-frame"><canvas id="village-canvas" width="960" height="540" aria-label="Side-scrolling village game area"></canvas><div class="village-message" id="village-message" hidden role="status"></div></div>
+      <div class="village-controls"><p id="village-prompt">A / D or arrow keys to move · E lantern · F examine</p><div class="village-mobile"><button type="button" data-move="a" aria-label="Move left">←</button><button type="button" data-move="d" aria-label="Move right">→</button><button type="button" id="lantern-button">E / F</button></div><button type="button" id="exit-village">Exit to menu</button></div>
+      <p class="village-disclaimer">DEVELOPMENT BLOCKOUT — geometric markers are temporary, not final game art.</p>
+    </section>
     <div class="corner-coordinate" aria-hidden="true">35° N / 00° E</div>
   </main>
 </body>
