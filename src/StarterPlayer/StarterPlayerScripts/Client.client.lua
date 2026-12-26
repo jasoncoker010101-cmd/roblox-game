@@ -307,12 +307,21 @@ local function addArmClone(character, sourceName, offset)
     clone.Transparency = 0
     clone.LocalTransparencyModifier = 0
 
+    -- A cloned avatar limb must be a completely separate visual part.
+    -- Strip copied rig joints/constraints so it cannot connect the live character
+    -- to the anchored first-person viewmodel.
     for _, descendant in ipairs(clone:GetDescendants()) do
-        if descendant:IsA("Script") or descendant:IsA("LocalScript") then
+        if descendant:IsA("JointInstance")
+            or descendant:IsA("Constraint")
+            or descendant:IsA("WeldConstraint")
+            or descendant:IsA("Script")
+            or descendant:IsA("LocalScript") then
             descendant:Destroy()
         end
     end
 
+    clone.AssemblyLinearVelocity = Vector3.zero
+    clone.AssemblyAngularVelocity = Vector3.zero
     clone.Parent = viewModel
     table.insert(armParts, {
         Part = clone,
