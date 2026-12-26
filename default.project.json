@@ -3,8 +3,7 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Shooter": { "$path": "src/ReplicatedStorage/Shooter" },
-      "Remotes": { "$path": "src/ReplicatedStorage/Remotes" }
+      "Shooter": { "$path": "src/ReplicatedStorage/Shooter" }
     },
     "ServerScriptService": { "$path": "src/ServerScriptService" },
     "StarterPlayer": {
