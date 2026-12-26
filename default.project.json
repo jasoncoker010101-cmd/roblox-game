@@ -1,0 +1,14 @@
+{
+  "name": "RobloxShooter",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shooter": { "$path": "src/ReplicatedStorage/Shooter" },
+      "Remotes": { "$path": "src/ReplicatedStorage/Remotes" }
+    },
+    "ServerScriptService": { "$path": "src/ServerScriptService" },
+    "StarterPlayer": {
+      "StarterPlayerScripts": { "$path": "src/StarterPlayer/StarterPlayerScripts" }
+    }
+  }
+}
