@@ -23,6 +23,7 @@ local treatRemote = getRemote("Treat")
 local stateRemote = getRemote("State")
 local reloadRemote = getRemote("Reload")
 local weaponStateRemote = getRemote("WeaponState")
+local shotFxRemote = getRemote("ShotFX")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shooter"):WaitForChild("Config"))
 local weaponStates = {}
@@ -145,6 +146,10 @@ shootRemote.OnServerEvent:Connect(function(player, origin, direction)
     params.FilterDescendantsInstances = { character }
 
     local result = workspace:Raycast(origin, direction.Unit * Config.Weapon.Range, params)
+    local fxStart = root.CFrame:PointToWorldSpace(Vector3.new(0.48, 1.18, -0.55))
+    local fxEnd = if result then result.Position else origin + direction.Unit * Config.Weapon.Range
+    shotFxRemote:FireAllClients(player, fxStart, fxEnd)
+
     if not result then
         return
     end
