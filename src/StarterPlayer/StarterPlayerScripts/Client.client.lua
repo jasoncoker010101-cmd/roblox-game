@@ -88,6 +88,7 @@ local bleedoutEnd = 0
 local armImpaired = false
 local legImpaired = false
 local recoilAmount = 0
+local reloadStartedAt = 0
 
 local function updateAmmoHud()
     ammoLabel.Text = string.format("%02d  /  %03d", magazine, reserve)
@@ -183,7 +184,15 @@ weaponStateRemote.OnClientEvent:Connect(function(state)
 
     magazine = state.Magazine or magazine
     reserve = state.Reserve or reserve
-    isReloading = state.Reloading == true
+
+    local serverReloading = state.Reloading == true
+    if serverReloading and not isReloading then
+        reloadStartedAt = os.clock()
+    elseif not serverReloading then
+        reloadStartedAt = 0
+    end
+    isReloading = serverReloading
+
     updateAmmoHud()
 end)
 
@@ -265,6 +274,7 @@ local function addViewPart(name, size, color, localOffset, material, shape)
     table.insert(viewParts, {
         Part = part,
         Offset = localOffset,
+        Name = name,
     })
 end
 
@@ -277,6 +287,7 @@ local amber = Color3.fromRGB(255, 177, 74)
 -- A fictional compact pulse carbine, built from clean, joined-looking shapes.
 addViewPart("MainReceiver", Vector3.new(0.36, 0.27, 0.78), charcoal, CFrame.new(0, 0, 0))
 addViewPart("UpperHousing", Vector3.new(0.30, 0.11, 0.64), steel, CFrame.new(0, 0.18, -0.04))
+addViewPart("ChargingBolt", Vector3.new(0.11, 0.055, 0.22), steel, CFrame.new(0, 0.245, 0.20))
 addViewPart("FrontShroud", Vector3.new(0.29, 0.21, 0.56), darkMetal, CFrame.new(0, 0.015, -0.66))
 addViewPart("RearStock", Vector3.new(0.32, 0.20, 0.42), darkMetal, CFrame.new(0, 0.005, 0.55))
 addViewPart("LowerReceiver", Vector3.new(0.26, 0.12, 0.40), steel, CFrame.new(0, -0.17, 0.02))
@@ -326,6 +337,7 @@ local function addArmClone(character, sourceName, offset)
     table.insert(armParts, {
         Part = clone,
         Offset = offset,
+        SourceName = sourceName,
     })
     return true
 end
@@ -350,17 +362,19 @@ local function rebuildArmClones(character)
 
     if hasR15 then
         -- Clone the player's actual avatar limbs so their hand style and skin tone match.
-        addArmClone(character, "RightUpperArm", CFrame.new(0.45, -0.53, 0.39) * CFrame.Angles(math.rad(8), 0, math.rad(-24)))
-        addArmClone(character, "RightLowerArm", CFrame.new(0.34, -0.43, 0.14) * CFrame.Angles(math.rad(-8), 0, math.rad(-12)))
-        addArmClone(character, "RightHand", CFrame.new(0.23, -0.31, -0.02) * CFrame.Angles(0, 0, math.rad(-8)))
+        -- Right hand sits on the grip and trigger area.
+        addArmClone(character, "RightUpperArm", CFrame.new(0.47, -0.57, 0.62) * CFrame.Angles(math.rad(8), 0, math.rad(-24)))
+        addArmClone(character, "RightLowerArm", CFrame.new(0.29, -0.43, 0.37) * CFrame.Angles(math.rad(-8), 0, math.rad(-12)))
+        addArmClone(character, "RightHand", CFrame.new(0.10, -0.31, 0.16) * CFrame.Angles(0, 0, math.rad(-8)))
 
-        addArmClone(character, "LeftUpperArm", CFrame.new(-0.47, -0.55, 0.23) * CFrame.Angles(math.rad(8), 0, math.rad(25)))
-        addArmClone(character, "LeftLowerArm", CFrame.new(-0.32, -0.42, -0.19) * CFrame.Angles(math.rad(-8), 0, math.rad(12)))
-        addArmClone(character, "LeftHand", CFrame.new(-0.19, -0.29, -0.48) * CFrame.Angles(0, 0, math.rad(8)))
+        -- Left hand supports the front shroud, then reaches down to the energy cell on reload.
+        addArmClone(character, "LeftUpperArm", CFrame.new(-0.47, -0.56, 0.28) * CFrame.Angles(math.rad(8), 0, math.rad(25)))
+        addArmClone(character, "LeftLowerArm", CFrame.new(-0.32, -0.42, -0.16) * CFrame.Angles(math.rad(-8), 0, math.rad(12)))
+        addArmClone(character, "LeftHand", CFrame.new(-0.17, -0.27, -0.50) * CFrame.Angles(0, 0, math.rad(8)))
     else
         -- R6 avatars use one arm part per side.
-        addArmClone(character, "Right Arm", CFrame.new(0.34, -0.42, 0.04) * CFrame.Angles(math.rad(8), 0, math.rad(-13)))
-        addArmClone(character, "Left Arm", CFrame.new(-0.33, -0.42, -0.28) * CFrame.Angles(math.rad(-8), 0, math.rad(13)))
+        addArmClone(character, "Right Arm", CFrame.new(0.17, -0.40, 0.18) * CFrame.Angles(math.rad(8), 0, math.rad(-13)))
+        addArmClone(character, "Left Arm", CFrame.new(-0.30, -0.41, -0.34) * CFrame.Angles(math.rad(-8), 0, math.rad(13)))
     end
 end
 
@@ -494,18 +508,50 @@ RunService:BindToRenderStep("ShooterViewmodel", Enum.RenderPriority.Camera.Value
     currentWeaponCFrame = targetCFrame
 
     recoilAmount = math.max(0, recoilAmount - deltaTime * 11)
-    local recoilOffset = CFrame.new(0, -recoilAmount * 0.006, recoilAmount * 0.018)
-        * CFrame.Angles(math.rad(-recoilAmount * 0.55), 0, 0)
-    local renderedWeaponCFrame = currentWeaponCFrame * recoilOffset
+    local recoilWeight = math.clamp(recoilAmount / 3.4, 0, 1)
+    local recoilOffset = CFrame.new(0, -0.035 * recoilWeight, 0.085 * recoilWeight)
+        * CFrame.Angles(math.rad(-2.4 * recoilWeight), 0, math.rad(-0.5 * recoilWeight))
+
+    local reloadProgress = 0
+    if isReloading then
+        reloadProgress = math.clamp((os.clock() - reloadStartedAt) / Config.Weapon.ReloadSeconds, 0, 1)
+    end
+    local reloadDip = math.sin(math.pi * reloadProgress)
+    local reloadOffset = CFrame.new(-0.055 * reloadDip, -0.24 * reloadDip, 0.08 * reloadDip)
+        * CFrame.Angles(math.rad(15 * reloadDip), math.rad(-10 * reloadDip), math.rad(-16 * reloadDip))
+
+    local renderedWeaponCFrame = currentWeaponCFrame * reloadOffset * recoilOffset
+
+    -- The energy cell drops out briefly, then slides back into the receiver.
+    local cellOut = math.clamp((reloadProgress - 0.16) / 0.22, 0, 1)
+    cellOut = cellOut * cellOut * (3 - 2 * cellOut)
+    local cellReturn = math.clamp((reloadProgress - 0.62) / 0.20, 0, 1)
+    cellReturn = cellReturn * cellReturn * (3 - 2 * cellReturn)
+    cellOut *= (1 - cellReturn)
 
     muzzleWorldPosition = (renderedWeaponCFrame * CFrame.new(0, 0.015, -1.06)).Position
 
     for _, entry in ipairs(viewParts) do
-        entry.Part.CFrame = renderedWeaponCFrame * entry.Offset
+        local partOffset = entry.Offset
+        if entry.Name == "EnergyCell" then
+            partOffset = partOffset * CFrame.new(0, -0.40 * cellOut, 0.06 * cellOut)
+        elseif entry.Name == "ChargingBolt" then
+            partOffset = partOffset * CFrame.new(0, 0, 0.085 * recoilWeight)
+        end
+        entry.Part.CFrame = renderedWeaponCFrame * partOffset
     end
 
     for _, entry in ipairs(armParts) do
-        entry.Part.CFrame = renderedWeaponCFrame * entry.Offset
+        local armOffset = entry.Offset
+        local reach = cellOut
+        if entry.SourceName == "LeftHand" then
+            armOffset = armOffset * CFrame.new(0.15 * reach, -0.02 * reach, 0.27 * reach)
+        elseif entry.SourceName == "LeftLowerArm" then
+            armOffset = armOffset * CFrame.new(0.07 * reach, -0.015 * reach, 0.13 * reach)
+        elseif entry.SourceName == "Left Arm" then
+            armOffset = armOffset * CFrame.new(0.12 * reach, -0.02 * reach, 0.18 * reach)
+        end
+        entry.Part.CFrame = renderedWeaponCFrame * armOffset
     end
 end)
 
