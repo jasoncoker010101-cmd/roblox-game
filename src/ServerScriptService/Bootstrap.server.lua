@@ -1,5 +1,16 @@
+-- Server-authoritative gameplay bootstrap.
+-- Owns ammunition, reload timing, raycast hit validation, injury state and
+-- replicated shot effects. The client only ever sends intent.
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shooter = ReplicatedStorage:WaitForChild("Shooter")
+local Config = require(Shooter:WaitForChild("Config"))
+local HitZones = require(Shooter:WaitForChild("HitZones"))
+local Validation = require(Shooter:WaitForChild("Validation"))
+
+-- Remotes ---------------------------------------------------------------------
 
 local remotes = ReplicatedStorage:FindFirstChild("Remotes")
 if not remotes then
@@ -8,7 +19,7 @@ if not remotes then
     remotes.Parent = ReplicatedStorage
 end
 
-local function getRemote(name)
+local function ensureRemote(name)
     local remote = remotes:FindFirstChild(name)
     if not remote then
         remote = Instance.new("RemoteEvent")
@@ -18,14 +29,15 @@ local function getRemote(name)
     return remote
 end
 
-local shootRemote = getRemote("Shoot")
-local treatRemote = getRemote("Treat")
-local stateRemote = getRemote("State")
-local reloadRemote = getRemote("Reload")
-local weaponStateRemote = getRemote("WeaponState")
-local shotFxRemote = getRemote("ShotFX")
+local shootRemote = ensureRemote(Config.Remotes.Shoot)
+local treatRemote = ensureRemote(Config.Remotes.Treat)
+local reloadRemote = ensureRemote(Config.Remotes.Reload)
+local weaponStateRemote = ensureRemote(Config.Remotes.WeaponState)
+local shotFxRemote = ensureRemote(Config.Remotes.ShotFX)
+local hitFeedbackRemote = ensureRemote(Config.Remotes.HitFeedback)
 
-local Config = require(ReplicatedStorage:WaitForChild("Shooter"):WaitForChild("Config"))
+-- Weapon state ----------------------------------------------------------------
+
 local weaponStates = {}
 
 local function newWeaponState()
@@ -51,14 +63,7 @@ local function sendWeaponState(player)
     })
 end
 
-local function isFiniteVector(vector)
-    return vector.X == vector.X
-        and vector.Y == vector.Y
-        and vector.Z == vector.Z
-        and math.abs(vector.X) < 100000
-        and math.abs(vector.Y) < 100000
-        and math.abs(vector.Z) < 100000
-end
+-- Injury ----------------------------------------------------------------------
 
 local function setInjury(character, zone)
     local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -74,12 +79,13 @@ local function setInjury(character, zone)
     humanoid:TakeDamage(zone.Damage)
 
     if zone.Kind == "Arm" then
+        -- Attributes replicate to every client, so no status remote is needed.
         character:SetAttribute("ArmImpaired", true)
-        stateRemote:FireAllClients(character, "ArmImpaired", true)
     elseif zone.Kind == "Leg" then
         character:SetAttribute("LegImpaired", true)
-        humanoid.WalkSpeed = 10
-        stateRemote:FireAllClients(character, "LegImpaired", true)
+        -- Movement speed is owned by the client controller, which reads this
+        -- attribute. Setting Humanoid.WalkSpeed here as well would be
+        -- overwritten every frame and cause a visible speed fight.
     elseif zone.Kind == "Critical" then
         if character:GetAttribute("Critical") then
             return
@@ -87,7 +93,6 @@ local function setInjury(character, zone)
 
         character:SetAttribute("Critical", true)
         character:SetAttribute("BleedoutAt", workspace:GetServerTimeNow() + zone.BleedoutSeconds)
-        stateRemote:FireAllClients(character, "Critical", zone.BleedoutSeconds)
 
         task.delay(zone.BleedoutSeconds, function()
             if character.Parent and character:GetAttribute("Critical") then
@@ -100,16 +105,34 @@ local function setInjury(character, zone)
     end
 end
 
+-- Reserve ammunition ----------------------------------------------------------
+
+local function refillWeapon(player)
+    local state = weaponStates[player]
+    if not state then
+        return
+    end
+
+    state.Magazine = Config.Weapon.MagazineSize
+    state.Reserve = Config.Weapon.ReserveAmmo
+    state.Reloading = false
+    state.ReloadToken += 1
+    state.LastShotAt = 0
+end
+
+-- Firing ----------------------------------------------------------------------
+
 shootRemote.OnServerEvent:Connect(function(player, origin, direction)
     if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then
         return
     end
-    if not isFiniteVector(origin) or not isFiniteVector(direction) then
+
+    local ox, oy, oz = origin.X, origin.Y, origin.Z
+    local dx, dy, dz = direction.X, direction.Y, direction.Z
+    if not Validation.isFiniteVectorComponents(ox, oy, oz) then
         return
     end
-
-    local directionMagnitude = direction.Magnitude
-    if directionMagnitude < 0.9 or directionMagnitude > 1.1 then
+    if not Validation.isNearUnitVector(dx, dy, dz) then
         return
     end
 
@@ -119,6 +142,8 @@ shootRemote.OnServerEvent:Connect(function(player, origin, direction)
     if not humanoid or humanoid.Health <= 0 or not root then
         return
     end
+
+    -- Reject shots that do not plausibly originate from the player's position.
     if (origin - root.Position).Magnitude > 12 then
         return
     end
@@ -156,29 +181,19 @@ shootRemote.OnServerEvent:Connect(function(player, origin, direction)
 
     local targetModel = result.Instance:FindFirstAncestorOfClass("Model")
     local targetHumanoid = targetModel and targetModel:FindFirstChildOfClass("Humanoid")
-    if not targetHumanoid or targetModel == character then
+    if not targetHumanoid or targetModel == character or targetHumanoid.Health <= 0 then
         return
     end
 
-    local zoneName = result.Instance:GetAttribute("HitZone")
-    if not zoneName then
-        local partName = result.Instance.Name
-        if partName == "Head" then
-            zoneName = "Head"
-        elseif partName == "HumanoidRootPart" or partName == "UpperTorso" then
-            zoneName = "Core"
-        elseif partName:find("Arm") then
-            zoneName = partName:find("Left") and "LeftArm" or "RightArm"
-        elseif partName:find("Leg") then
-            zoneName = partName:find("Left") and "LeftLeg" or "RightLeg"
-        else
-            zoneName = "Default"
-        end
-    end
-
+    local zoneName = HitZones.resolve(result.Instance.Name, result.Instance:GetAttribute("HitZone"))
     local zone = Config.HitZones[zoneName] or Config.HitZones.Default
     setInjury(targetModel, zone)
+
+    -- Abstract, non-graphic hit confirmation for the shooter only.
+    hitFeedbackRemote:FireClient(player, zoneName, zone.Kind)
 end)
+
+-- Reloading -------------------------------------------------------------------
 
 reloadRemote.OnServerEvent:Connect(function(player)
     local state = weaponStates[player]
@@ -224,6 +239,8 @@ reloadRemote.OnServerEvent:Connect(function(player)
     end)
 end)
 
+-- Self-stabilization ----------------------------------------------------------
+
 treatRemote.OnServerEvent:Connect(function(player)
     local character = player.Character
     if not character or not character:GetAttribute("Critical") then
@@ -237,18 +254,20 @@ treatRemote.OnServerEvent:Connect(function(player)
 
     character:SetAttribute("Critical", false)
     character:SetAttribute("BleedoutAt", nil)
-    stateRemote:FireAllClients(character, "Critical", false)
 end)
 
+-- Lifecycle -------------------------------------------------------------------
+
 local function setupCharacter(player, character)
-    weaponStates[player] = newWeaponState()
+    refillWeapon(player)
 
     character:SetAttribute("ArmImpaired", false)
     character:SetAttribute("LegImpaired", false)
     character:SetAttribute("Critical", false)
+    character:SetAttribute("BleedoutAt", nil)
 
     local humanoid = character:WaitForChild("Humanoid")
-    humanoid.WalkSpeed = 16
+    humanoid.WalkSpeed = Config.Movement.WalkSpeed
 
     task.defer(function()
         if player.Parent and player.Character == character then
@@ -258,6 +277,8 @@ local function setupCharacter(player, character)
 end
 
 local function setupPlayer(player)
+    weaponStates[player] = newWeaponState()
+
     player.CharacterAdded:Connect(function(character)
         setupCharacter(player, character)
     end)
