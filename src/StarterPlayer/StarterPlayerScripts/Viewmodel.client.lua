@@ -464,6 +464,18 @@ local function updateViewmodel(deltaTime)
         viewModel.Parent = currentCamera
     end
 
+    if player:GetAttribute("Deployed") ~= true then
+        for _, entry in ipairs(viewParts) do
+            entry.Part.LocalTransparencyModifier = 1
+        end
+        for _, entry in ipairs(armParts) do
+            if entry.Part then
+                entry.Part.LocalTransparencyModifier = 1
+            end
+        end
+        return
+    end
+
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 
