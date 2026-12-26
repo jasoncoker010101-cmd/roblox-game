@@ -2,6 +2,9 @@
   "name": "RobloxShooter",
   "tree": {
     "$className": "DataModel",
+    "ReplicatedFirst": {
+      "$path": "src/ReplicatedFirst"
+    },
     "ReplicatedStorage": {
       "Shooter": { "$path": "src/ReplicatedStorage/Shooter" }
     },
