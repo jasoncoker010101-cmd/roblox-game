@@ -1,14 +1,25 @@
 # Roblox Shooter
 
-A first-person Roblox tactical shooter prototype built with Luau and Rojo.
+A first-person Roblox shooter prototype built with Luau and Rojo.
 
 ## Current prototype
-- First-person camera lock
+- Locked first-person camera
+- WASD movement and mouse-look using Roblox's default character controller
+- Hold Shift to sprint
+- Hold Left Ctrl or C to crouch
+- Smooth crouch camera offset and sprint field-of-view feedback
 - Server-authoritative raycast shooting
-- Abstract hit zones: Head, Core, Arm, Leg, Critical
-- Impairment states for arms and legs
-- Critical injury countdown and stabilization item
-- First-person blur/vignette-style HUD feedback
+- Abstract hit zones and initial injury-state prototype
+
+## Controls
+| Input | Action |
+| --- | --- |
+| WASD | Move |
+| Mouse | Look |
+| Shift (hold) | Sprint |
+| Left Ctrl or C (hold) | Crouch |
+| Space | Jump |
+| Left mouse | Fire (prototype) |
 
 ## Setup
 1. Install Roblox Studio and Rojo: https://rojo.space/
@@ -17,4 +28,6 @@ A first-person Roblox tactical shooter prototype built with Luau and Rojo.
 4. In Roblox Studio, connect the Rojo plugin to the local server.
 5. Press Play to test.
 
-This is a prototype. Hit zones are game-design categories, not anatomical simulation. Tune balance in `src/ReplicatedStorage/Shooter/Config.lua`.
+The movement controller is in `src/StarterPlayer/StarterPlayerScripts/Movement.client.lua`.
+This is an early prototype and must be playtested in Roblox Studio, including multiplayer and mobile.
+Hit zones are abstract gameplay categories, not anatomical simulation.
