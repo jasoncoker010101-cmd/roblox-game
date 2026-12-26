@@ -27,6 +27,7 @@ local sprintHeld = false
 local crouchHeld = false
 local fovTween
 local currentCameraOffset = STAND_CAMERA_OFFSET
+local lastSprintState = nil
 
 local function setCameraFov(target)
     local camera = workspace.CurrentCamera
@@ -55,17 +56,22 @@ local function updateMovementState()
     local isCrouching = crouchHeld
     local isSprinting = sprintHeld and moving and not isCrouching
 
-    if isCrouching then
-        humanoid.WalkSpeed = CROUCH_SPEED
-    elseif isSprinting then
-        humanoid.WalkSpeed = SPRINT_SPEED
-    else
-        humanoid.WalkSpeed = WALK_SPEED
+    local targetSpeed = if isCrouching then CROUCH_SPEED elseif isSprinting then SPRINT_SPEED else WALK_SPEED
+    if humanoid.WalkSpeed ~= targetSpeed then
+        humanoid.WalkSpeed = targetSpeed
     end
 
-    humanoid:SetAttribute("IsCrouching", isCrouching)
-    humanoid:SetAttribute("IsSprinting", isSprinting)
-    setCameraFov(if isSprinting then SPRINT_FOV else BASE_FOV)
+    if humanoid:GetAttribute("IsCrouching") ~= isCrouching then
+        humanoid:SetAttribute("IsCrouching", isCrouching)
+    end
+    if humanoid:GetAttribute("IsSprinting") ~= isSprinting then
+        humanoid:SetAttribute("IsSprinting", isSprinting)
+    end
+
+    if lastSprintState ~= isSprinting then
+        lastSprintState = isSprinting
+        setCameraFov(if isSprinting then SPRINT_FOV else BASE_FOV)
+    end
 end
 
 local function bindCharacter(newCharacter)
@@ -75,6 +81,7 @@ local function bindCharacter(newCharacter)
     sprintHeld = false
     crouchHeld = false
     currentCameraOffset = STAND_CAMERA_OFFSET
+    lastSprintState = nil
 
     humanoid.WalkSpeed = WALK_SPEED
     humanoid.CameraOffset = STAND_CAMERA_OFFSET
