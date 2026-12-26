@@ -1,22 +1,19 @@
--- First-person movement controller.
--- Client-side input and camera polish; the server still owns gameplay authority.
+-- First-person movement and camera polish.
+-- Speeds, field of view and bob weights are resolved by CharacterState (tested
+-- in tests/run.luau). This script only applies them smoothly, so movement
+-- behaves the same way every frame and never pushes the character around:
+-- camera offsets are visual only and never move the HumanoidRootPart.
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
-
-local WALK_SPEED = 16
-local SPRINT_SPEED = 23
-local CROUCH_SPEED = 8
-local BASE_FOV = 70
-local SPRINT_FOV = 78
-local AIM_FOV = 55
-local CAMERA_SMOOTHING = 12
-local STAND_CAMERA_OFFSET = Vector3.zero
-local CROUCH_CAMERA_OFFSET = Vector3.new(0, -1.15, 0)
+local Shooter = ReplicatedStorage:WaitForChild("Shooter")
+local Config = require(Shooter:WaitForChild("Config"))
+local CharacterState = require(Shooter:WaitForChild("CharacterState"))
+local Spring = require(Shooter:WaitForChild("Spring"))
 
 player.CameraMode = Enum.CameraMode.LockFirstPerson
 player.CameraMinZoomDistance = 0.5
@@ -26,89 +23,66 @@ local character
 local humanoid
 local sprintHeld = false
 local crouchHeld = false
-local fovTween
-local currentCameraOffset = STAND_CAMERA_OFFSET
-local lastFovTarget = nil
+local crouchToggled = false
 
-local function setCameraFov(target)
-    local camera = workspace.CurrentCamera
-    if not camera then
-        return
-    end
+local cameraDropSpring = Spring.new(0)
+local bobPhase = 0
+local bobStrength = 0
+local currentFov = Config.Camera.BaseFov
 
-    if fovTween then
-        fovTween:Cancel()
-    end
-
-    fovTween = TweenService:Create(
-        camera,
-        TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-        { FieldOfView = target }
-    )
-    fovTween:Play()
+local function getCharacterParts()
+    character = player.Character
+    humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    return character, humanoid
 end
 
-local function updateMovementState()
-    if not humanoid or humanoid.Health <= 0 then
-        return
-    end
+local function resetCameraState()
+    cameraDropSpring:snap(0)
+    bobPhase = 0
+    bobStrength = 0
+    currentFov = Config.Camera.BaseFov
 
-    local moving = humanoid.MoveDirection.Magnitude > 0.05
-    local isCrouching = crouchHeld
-    local isAiming = player:GetAttribute("IsAiming") == true
-    local isSprinting = sprintHeld and moving and not isCrouching and not isAiming
-
-    local targetSpeed = if isCrouching then CROUCH_SPEED elseif isSprinting then SPRINT_SPEED else WALK_SPEED
-    if humanoid.WalkSpeed ~= targetSpeed then
-        humanoid.WalkSpeed = targetSpeed
-    end
-
-    if humanoid:GetAttribute("IsCrouching") ~= isCrouching then
-        humanoid:SetAttribute("IsCrouching", isCrouching)
-    end
-    if humanoid:GetAttribute("IsSprinting") ~= isSprinting then
-        humanoid:SetAttribute("IsSprinting", isSprinting)
-    end
-
-    local targetFov = if isAiming then AIM_FOV elseif isSprinting then SPRINT_FOV else BASE_FOV
-    if lastFovTarget ~= targetFov then
-        lastFovTarget = targetFov
-        setCameraFov(targetFov)
+    local currentCamera = workspace.CurrentCamera
+    if currentCamera then
+        currentCamera.FieldOfView = Config.Camera.BaseFov
     end
 end
 
 local function bindCharacter(newCharacter)
     character = newCharacter
-    humanoid = character:WaitForChild("Humanoid")
+    humanoid = newCharacter:WaitForChild("Humanoid")
 
     sprintHeld = false
     crouchHeld = false
-    currentCameraOffset = STAND_CAMERA_OFFSET
-    lastFovTarget = nil
-    player:SetAttribute("IsAiming", false)
+    crouchToggled = false
 
-    humanoid.WalkSpeed = WALK_SPEED
-    humanoid.CameraOffset = STAND_CAMERA_OFFSET
+    resetCameraState()
+
+    player:SetAttribute("IsAiming", false)
+    humanoid.CameraOffset = Vector3.zero
+    humanoid.WalkSpeed = Config.Movement.WalkSpeed
     humanoid:SetAttribute("IsCrouching", false)
     humanoid:SetAttribute("IsSprinting", false)
 
-    local camera = workspace.CurrentCamera
-    if camera then
-        camera.CameraType = Enum.CameraType.Custom
-        camera.CameraSubject = humanoid
-        camera.FieldOfView = BASE_FOV
+    local currentCamera = workspace.CurrentCamera
+    if currentCamera then
+        currentCamera.CameraType = Enum.CameraType.Custom
+        currentCamera.CameraSubject = humanoid
+        currentCamera.FieldOfView = Config.Camera.BaseFov
     end
 
     player.CameraMode = Enum.CameraMode.LockFirstPerson
-    updateMovementState()
 
     humanoid.Died:Connect(function()
         sprintHeld = false
         crouchHeld = false
+        crouchToggled = false
         player:SetAttribute("IsAiming", false)
-        setCameraFov(BASE_FOV)
+        resetCameraState()
     end)
 end
+
+-- Input -----------------------------------------------------------------------
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if gameProcessed or UserInputService:GetFocusedTextBox() then
@@ -117,46 +91,169 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 
     if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
         sprintHeld = true
-        updateMovementState()
     elseif input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.C then
         crouchHeld = true
-        updateMovementState()
     end
 end)
 
 UserInputService.InputEnded:Connect(function(input)
     if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
         sprintHeld = false
-        updateMovementState()
     elseif input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.C then
         crouchHeld = false
-        updateMovementState()
     end
 end)
 
 UserInputService.WindowFocusReleased:Connect(function()
     sprintHeld = false
     crouchHeld = false
-    player:SetAttribute("IsAiming", false)
-    updateMovementState()
+    crouchToggled = false
 end)
 
-RunService.RenderStepped:Connect(function(deltaTime)
-    if not humanoid or humanoid.Health <= 0 then
+-- Touch controls for sprint and crouch. Crouch toggles (a hold button would
+-- fight the movement thumb), sprint stays held while pressed.
+local function buildTouchControls()
+    if not UserInputService.TouchEnabled or UserInputService.KeyboardEnabled then
         return
     end
 
-    local targetOffset = crouchHeld and CROUCH_CAMERA_OFFSET or STAND_CAMERA_OFFSET
-    local alpha = 1 - math.exp(-CAMERA_SMOOTHING * deltaTime)
-    currentCameraOffset = currentCameraOffset:Lerp(targetOffset, alpha)
-    humanoid.CameraOffset = currentCameraOffset
+    local touchGui = Instance.new("ScreenGui")
+    touchGui.Name = "ShooterMovementTouch"
+    touchGui.ResetOnSpawn = false
+    touchGui.IgnoreGuiInset = true
+    touchGui.DisplayOrder = 4
+    touchGui.Parent = player:WaitForChild("PlayerGui")
+
+    local function makeButton(name, text, size, position)
+        local button = Instance.new("TextButton")
+        button.Name = name
+        button.Size = size
+        button.Position = position
+        button.BackgroundColor3 = Color3.fromRGB(52, 64, 74)
+        button.BackgroundTransparency = 0.3
+        button.TextColor3 = Color3.fromRGB(232, 238, 242)
+        button.Font = Enum.Font.GothamBold
+        button.TextSize = 16
+        button.Text = text
+        button.ZIndex = 5
+        button.Parent = touchGui
+
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(1, 0)
+        corner.Parent = button
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = Color3.fromRGB(170, 200, 210)
+        stroke.Transparency = 0.6
+        stroke.Thickness = 1.5
+        stroke.Parent = button
+
+        return button
+    end
+
+    local sprintButton = makeButton("SprintButton", "SPRINT", UDim2.fromOffset(74, 74), UDim2.new(0, 24, 1, -190))
+    local crouchButton = makeButton("CrouchButton", "CROUCH", UDim2.fromOffset(74, 74), UDim2.new(0, 108, 1, -152))
+
+    sprintButton.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch then
+            sprintHeld = true
+        end
+    end)
+    sprintButton.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch then
+            sprintHeld = false
+        end
+    end)
+
+    crouchButton.Activated:Connect(function()
+        crouchToggled = not crouchToggled
+        crouchButton.BackgroundColor3 = if crouchToggled
+            then Color3.fromRGB(88, 132, 146)
+            else Color3.fromRGB(52, 64, 74)
+    end)
+end
+
+buildTouchControls()
+
+-- Per-frame application -------------------------------------------------------
+
+local function applyMovement(deltaTime)
+    local currentCharacter, currentHumanoid = getCharacterParts()
+    if not currentHumanoid or currentHumanoid.Health <= 0 then
+        return
+    end
+
+    local currentCamera = workspace.CurrentCamera
+    if not currentCamera then
+        return
+    end
+
+    local moveDirection = currentHumanoid.MoveDirection
+    local moveMagnitude = math.min(moveDirection.Magnitude, 1)
+    local grounded = currentHumanoid.FloorMaterial ~= Enum.Material.Air
+
+    local state = CharacterState.solve({
+        moving = moveMagnitude > 0.05,
+        moveMagnitude = moveMagnitude,
+        sprintHeld = sprintHeld,
+        crouchHeld = crouchHeld or crouchToggled,
+        aiming = player:GetAttribute("IsAiming") == true,
+        legImpaired = currentCharacter:GetAttribute("LegImpaired") == true,
+        grounded = grounded,
+    }, Config.Movement, Config.Camera)
+
+    currentHumanoid.WalkSpeed = state.walkSpeed
+
+    if currentHumanoid:GetAttribute("IsCrouching") ~= state.crouching then
+        currentHumanoid:SetAttribute("IsCrouching", state.crouching)
+    end
+    if currentHumanoid:GetAttribute("IsSprinting") ~= state.sprinting then
+        currentHumanoid:SetAttribute("IsSprinting", state.sprinting)
+    end
+
+    -- Crouch camera drop: spring so standing up never snaps.
+    local drop = cameraDropSpring:step(-state.cameraDrop, deltaTime, 190, 26)
+    local dropOffset = math.clamp(drop, -Config.Movement.CrouchCameraDrop - 0.05, 0.05)
+
+    -- Head bob advances with real movement only, and fades out in the air.
+    local targetStrength = state.bobScale
+    local strengthAlpha = 1 - math.exp(-8 * math.min(deltaTime, 0.1))
+    bobStrength += (targetStrength - bobStrength) * strengthAlpha
+
+    if state.moving and grounded then
+        bobPhase += deltaTime * state.bobFrequency
+    end
+
+    local verticalAmplitude = Config.Movement.BobVertical * bobStrength
+    local horizontalAmplitude = Config.Movement.BobHorizontal * bobStrength
+    local verticalBob = math.sin(bobPhase) * verticalAmplitude
+    local horizontalBob = math.cos(bobPhase * 0.5) * horizontalAmplitude
+
+    local maxOffset = Config.Movement.BobMaxOffset
+    verticalBob = math.clamp(verticalBob, -maxOffset, maxOffset)
+    horizontalBob = math.clamp(horizontalBob, -maxOffset, maxOffset)
+
+    -- Bob is applied along the camera's own right/up axes, so it reads the same
+    -- whether the player walks forward, backwards or strafes.
+    local cameraRight = currentCamera.CFrame.RightVector
+    local cameraUp = currentCamera.CFrame.UpVector
+    currentHumanoid.CameraOffset = cameraRight * horizontalBob
+        + cameraUp * (verticalBob + dropOffset)
+
+    -- Field of view: exponential smoothing keeps sprint/aim transitions soft
+    -- without tween bookkeeping or overshoot.
+    local fovAlpha = 1 - math.exp(-Config.Camera.FovSmoothing * math.min(deltaTime, 0.1))
+    currentFov += (state.fovTarget - currentFov) * fovAlpha
+    if math.abs(currentCamera.FieldOfView - currentFov) > 0.01 then
+        currentCamera.FieldOfView = currentFov
+    end
 
     if player.CameraMode ~= Enum.CameraMode.LockFirstPerson then
         player.CameraMode = Enum.CameraMode.LockFirstPerson
     end
+end
 
-    updateMovementState()
-end)
+RunService.RenderStepped:Connect(applyMovement)
 
 player.CharacterAdded:Connect(bindCharacter)
 
