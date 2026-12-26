@@ -489,7 +489,6 @@ local hipOffset = CFrame.new(0.60, -0.50, -1.58) * CFrame.Angles(math.rad(-1), m
 local aimOffset = CFrame.new(0.025, -0.42, -1.58)
 local sprintOffset = CFrame.new(0.72, -0.66, -1.82) * CFrame.Angles(math.rad(-5), math.rad(-5), math.rad(-10))
 local animationClock = 0
-local previousReloading = false
 
 local function smooth01(value)
     local alpha = math.clamp(value, 0, 1)
