@@ -8,8 +8,10 @@ A first-person Roblox shooter prototype built with Luau and Rojo.
 - Hold Shift to sprint
 - Hold Left Ctrl or C to crouch
 - Smooth crouch camera offset and sprint field-of-view feedback
-- First-person fictional pulse-carbine model with cloned avatar arms and hands
-- Stable viewmodel positioning; recoil moves the weapon model without repeatedly modifying the camera
+- Detailed fictional pulse-carbine model with receiver, barrel, rail, vents, energy cell and cloned avatar arms/hands
+- Camera-locked viewmodel with intentional idle sway, movement bob, sprint carry and aim stabilization
+- Layered firing recoil and moving charging-bolt feedback
+- Timed reload sequence: weapon dip, energy-cell release/eject, support-hand reach, cell return and recovery
 - Hold left mouse to fire; the server validates fire cadence, ammo and raycast hits
 - Visible moving pulse-round tracers and muzzle flashes, replicated to other players
 - Right mouse to aim down sights
