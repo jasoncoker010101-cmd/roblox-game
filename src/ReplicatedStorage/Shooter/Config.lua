@@ -66,6 +66,11 @@ Config.Viewmodel = {
     BobHorizontal = 0.02,
     AimSwayScale = 0.2,
     SprintSwayScale = 1.25,
+    -- Crouching is a stable firing stance: the weapon settles instead of
+    -- bobbing as much as it does while walking upright.
+    CrouchSwayScale = 0.72,
+    -- Idle breathing is reduced while aiming so the sight picture stays steady.
+    AimIdleSwayScale = 0.15,
     -- Minimum distance in front of the camera before a viewmodel part is
     -- pushed forward, which keeps arms out of the near clipping plane.
     CameraClearance = 0.34,
@@ -95,6 +100,33 @@ Config.Audio = {
     FootstepVolume = 0.42,
     WeaponVolume = 0.5,
     UiVolume = 0.35,
+    -- Hit confirmation is gameplay feedback: above the interface, below the
+    -- critical warning layer.
+    FeedbackVolume = 0.45,
+    -- Critical-state feedback sits above normal UI so it reads as a warning.
+    CriticalVolume = 0.45,
+    -- Ambient bed is reduced while the player is in a critical state so the
+    -- bleedout feedback is not competing with the room tone.
+    AmbientCriticalDuck = 0.45,
+    -- Footstep cadence and dynamics. `Footstep.lua` turns these into a timing
+    -- decision, which is unit tested headlessly.
+    Footstep = {
+        WalkInterval = 0.46,
+        SprintInterval = 0.31,
+        CrouchInterval = 0.62,
+        -- Speed the walk interval was authored at; slower or faster movement
+        -- stretches or tightens the cadence instead of sounding detached from
+        -- the actual speed.
+        ReferenceSpeed = 16,
+        MinCadenceScale = 0.72,
+        MaxCadenceScale = 1.55,
+        WalkVolume = 1,
+        SprintVolume = 1.12,
+        CrouchVolume = 0.55,
+        PitchJitter = 0.06,
+        LandingVolume = 1.05,
+        LandingPitch = 0.86,
+    },
     SoundIds = {
         AmbientLoop = "",
         MachineryLoop = "",
@@ -102,6 +134,7 @@ Config.Audio = {
         FootstepSprint = "",
         FootstepCrouch = "",
         FootstepMetal = "",
+        FootstepLand = "",
         WeaponShot = "",
         ReloadStart = "",
         ReloadEnd = "",

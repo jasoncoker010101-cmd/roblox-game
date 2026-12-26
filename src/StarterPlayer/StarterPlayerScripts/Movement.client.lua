@@ -34,6 +34,7 @@ local humanoid
 local sprintHeld = false
 local crouchHeld = false
 local crouchToggled = false
+local diedConnection = nil
 
 local cameraDropSpring = Spring.new(0)
 local bobPhase = 0
@@ -59,6 +60,18 @@ local function resetCameraState()
 end
 
 local function bindCharacter(newCharacter)
+    -- CharacterAdded and the initial "player already has a character" path can
+    -- both arrive for the same character. Binding twice would leave two Died
+    -- connections and two copies of the reset logic, so ignore the repeat.
+    if newCharacter == character and humanoid and humanoid.Parent == newCharacter then
+        return
+    end
+
+    if diedConnection then
+        diedConnection:Disconnect()
+        diedConnection = nil
+    end
+
     character = newCharacter
     humanoid = newCharacter:WaitForChild("Humanoid")
 
@@ -70,7 +83,10 @@ local function bindCharacter(newCharacter)
 
     player:SetAttribute("IsAiming", false)
     humanoid.CameraOffset = Vector3.zero
-    humanoid.WalkSpeed = if player:GetAttribute("Deployed") == true then Config.Movement.WalkSpeed else 0
+    -- The controller owns walk speed in both the lobby and the facility. The
+    -- lobby is a real room the player can walk around in; deployment only
+    -- changes where they are, not whether they can move.
+    humanoid.WalkSpeed = Config.Movement.WalkSpeed
     humanoid:SetAttribute("IsCrouching", false)
     humanoid:SetAttribute("IsSprinting", false)
 
@@ -83,7 +99,7 @@ local function bindCharacter(newCharacter)
 
     updateCameraMode()
 
-    humanoid.Died:Connect(function()
+    diedConnection = humanoid.Died:Connect(function()
         sprintHeld = false
         crouchHeld = false
         crouchToggled = false
@@ -199,12 +215,14 @@ local function applyMovement(deltaTime)
     end
 
     if player:GetAttribute("Deployed") ~= true then
-        currentHumanoid.WalkSpeed = 0
-        currentHumanoid.CameraOffset = Vector3.zero
+        -- The lobby is walkable, so the controller keeps solving normal
+        -- movement there. Only the camera mode differs, and it is handled by
+        -- updateCameraMode; nothing here can move the player into the facility.
         if player.CameraMode ~= Enum.CameraMode.Classic then
             updateCameraMode()
         end
-        return
+    elseif player.CameraMode ~= Enum.CameraMode.LockFirstPerson then
+        updateCameraMode()
     end
 
     local moveDirection = currentHumanoid.MoveDirection
@@ -266,10 +284,6 @@ local function applyMovement(deltaTime)
     if math.abs(currentCamera.FieldOfView - currentFov) > 0.01 then
         currentCamera.FieldOfView = currentFov
     end
-
-    if player.CameraMode ~= Enum.CameraMode.LockFirstPerson then
-        player.CameraMode = Enum.CameraMode.LockFirstPerson
-    end
 end
 
 RunService.RenderStepped:Connect(applyMovement)
@@ -278,7 +292,7 @@ player:GetAttributeChangedSignal("Deployed"):Connect(function()
     updateCameraMode()
     resetCameraState()
     if humanoid then
-        humanoid.WalkSpeed = if player:GetAttribute("Deployed") == true then Config.Movement.WalkSpeed else 0
+        humanoid.WalkSpeed = Config.Movement.WalkSpeed
         humanoid.CameraOffset = Vector3.zero
     end
 end)

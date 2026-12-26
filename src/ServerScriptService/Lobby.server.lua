@@ -61,6 +61,15 @@ part("LeftWall", Vector3.new(2, 22, 72), LOBBY_ORIGIN + Vector3.new(-45, 10, 0),
 part("RightWall", Vector3.new(2, 22, 72), LOBBY_ORIGIN + Vector3.new(45, 10, 0), Enum.Material.Concrete, Color3.fromRGB(29, 39, 48))
 part("Ceiling", Vector3.new(92, 2, 72), LOBBY_ORIGIN + Vector3.new(0, 21, 0), Enum.Material.Metal, Color3.fromRGB(18, 26, 34))
 
+-- Front wall closes the room. Without it the player could walk out of the lobby
+-- into empty space, which reads as an unfinished map rather than an operations
+-- center. The recessed entry gives the room a believable way in.
+part("FrontWall", Vector3.new(92, 22, 2), LOBBY_ORIGIN + Vector3.new(0, 10, 35), Enum.Material.Concrete, Color3.fromRGB(24, 33, 42))
+part("EntryRecess", Vector3.new(24, 15, 0.6), LOBBY_ORIGIN + Vector3.new(0, 7.5, 33.9), Enum.Material.Metal, Color3.fromRGB(14, 21, 28))
+part("EntryLintel", Vector3.new(26, 0.5, 1.2), LOBBY_ORIGIN + Vector3.new(0, 15.6, 33.6), Enum.Material.Metal, Color3.fromRGB(58, 74, 86))
+part("EntryLightLeft", Vector3.new(0.25, 9, 0.25), LOBBY_ORIGIN + Vector3.new(-11.6, 7, 33.5), Enum.Material.Neon, Color3.fromRGB(58, 158, 173))
+part("EntryLightRight", Vector3.new(0.25, 9, 0.25), LOBBY_ORIGIN + Vector3.new(11.6, 7, 33.5), Enum.Material.Neon, Color3.fromRGB(58, 158, 173))
+
 for x = -36, 36, 12 do
     part("WallRib", Vector3.new(0.22, 17, 0.35), LOBBY_ORIGIN + Vector3.new(x, 10, -33.8), Enum.Material.Metal, Color3.fromRGB(66, 82, 94))
 end

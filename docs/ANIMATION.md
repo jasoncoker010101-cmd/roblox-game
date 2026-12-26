@@ -34,7 +34,12 @@ Posing runs per bone:
    target hand position and the real upper and lower arm lengths.
 2. The upper arm is oriented from shoulder toward that elbow.
 3. The forearm is oriented from elbow toward the target.
-4. The hand is seated at the target with a slight wrist offset.
+4. The hand is seated at the target oriented from the forearm direction, then
+   rolled so its forward axis follows the weapon and its up axis stays
+   perpendicular to the arm, so the wrist reads as a grip instead of a hand
+   snapped to the weapon's rotation. A degenerate case (a forearm pointing
+   straight along the weapon) falls back to a plain forward-facing hand rather
+   than an undefined orientation.
 
 Because the elbow is solved rather than eyeballed, the upper arm, forearm and
 hand stay connected at every stance instead of drifting apart at extreme angles.
@@ -47,7 +52,10 @@ in one pass.
 
 Every pose offset (idle sway, movement bob, sprint carry, aim stabilization,
 reload dip) is a CFrame offset that is smoothly blended toward its target rather
-than applied abruptly. Transitions between idle, walk, sprint, aim and reload
+than applied abruptly. Sway is scaled per stance as well as blended:
+`Config.Viewmodel.CrouchSwayScale` reduces idle and movement sway while crouched,
+and `Config.Viewmodel.AimIdleSwayScale` drops idle sway almost to nothing while
+aiming, so a held aim does not drift. Transitions between idle, walk, sprint, aim and reload
 therefore ease instead of snapping, and the blend rate is a config value
 (`Config.Viewmodel.BlendSmoothing`).
 

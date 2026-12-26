@@ -266,8 +266,10 @@ local function setupCharacter(player, character)
     character:SetAttribute("Critical", false)
     character:SetAttribute("BleedoutAt", nil)
 
-    local humanoid = character:WaitForChild("Humanoid")
-    humanoid.WalkSpeed = Config.Movement.WalkSpeed
+    -- Walk speed is owned end to end by the client movement controller, which
+    -- solves it from movement state every frame in both the lobby and the
+    -- facility. The server deliberately does not write Humanoid.WalkSpeed here:
+    -- two writers on the same property would fight each other.
 
     task.defer(function()
         if player.Parent and player.Character == character then

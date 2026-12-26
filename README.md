@@ -11,14 +11,28 @@ scripts.
 ## Features
 
 ### Loading and lobby
-- ReplicatedFirst loading screen with a progress indicator and bounded asset preloading
-- Modern operations-center lobby with architectural panels, console banks and restrained accent lighting
-- Lobby deployment interface with a facility status panel and server-confirmed Enter Training action
-- Players begin in the lobby; deployment moves them to the training facility and sets the facility as their respawn point
-- Lobby movement and first-person presentation remain disabled until deployment is confirmed
+- ReplicatedFirst loading screen that replaces the default Roblox screen, with a progress
+  indicator driven by real preload counts and bounded asset preloading
+- Honest completion reporting: the screen only states that content is fully loaded when
+  every preload actually completed, and otherwise reports what was unavailable
+- Minimum visible time so a fast join does not flash a half-drawn screen, and full cleanup
+  afterwards
+- Modern operations-center lobby with architectural panels, console banks, a sealed front
+  wall and restrained accent lighting
+- Walkable lobby with a classic third-person camera, so the room can be inspected before
+  committing to a deployment
+- Bottom-left operations terminal instead of a full-screen overlay, so the lobby stays
+  visible while the briefing is read, with a compact layout for small screens
+- Deployment only reports success after the server confirms it, and the server remains the
+  owner of the teleport and respawn location
+- Players begin in the lobby; deployment moves them to the training facility, locks the
+  camera to first person and sets the facility as their respawn point
+- Firing, aiming, reloading, the HUD, touch controls and the viewmodel all stay inactive
+  until deployment is confirmed
 
 ### Movement and camera
-- Locked first-person camera with Roblox's default character controller
+- Classic third-person camera in the lobby, locked to first person on deployment, with
+  Roblox's default character controller underneath
 - Hold Shift to sprint, hold Left Ctrl or C to crouch, Space to jump
 - Walk, sprint and crouch speeds solved in one place, blended so state changes
   never snap
@@ -26,7 +40,8 @@ scripts.
 - Spring-damped crouch camera drop instead of a hard camera step
 - Motion-scaled head bob, clamped so it can never throw off aim, and disabled
   while airborne
-- Impairment state lowers movement speed without fighting the server
+- Impairment state lowers movement speed without fighting the server, with the client as
+  the single owner of walk speed
 - Crouch drop, bob and FOV all reset cleanly on respawn
 
 ### Weapon and viewmodel
@@ -36,8 +51,10 @@ scripts.
   matches the character, rigged into the viewmodel with two-bone IK
 - Per-bone IK posing that keeps upper arm, forearm and hand connected instead of
   drifting apart
-- Blended idle sway, movement bob, sprint carry, aim stabilization and reload
-  pose offsets
+- Blended idle sway, movement bob, sprint carry, aim stabilization and reload pose
+  offsets, with separate sway scaling for crouched and aiming stances
+- Hand orientation derived from the forearm direction, so the wrist reads as a grip
+  instead of a hand snapped to the weapon's rotation
 - Layered recoil that recovers instead of snapping back
 - Timed reload choreography: weapon dip, cell release, eject, support-hand
   reach, cell return and recovery
@@ -75,6 +92,7 @@ scripts.
 - Critical-state banner with a readable countdown and progress bar
 - Impairment chips for arm and leg state
 - Four-tick crosshair that opens with movement and tightens when aiming
+- HUD hidden entirely until deployment, so the lobby shows only the operations terminal
 - Abstract hit marker, low-health vignette and controlled state feedback
 - Layout scales with viewport size so panels stay on screen on phones and
   high-resolution displays
@@ -113,8 +131,12 @@ scripts.
 | `src/ReplicatedStorage/Shooter/HitZones.lua` | Pure hit-zone resolution |
 | `src/ReplicatedStorage/Shooter/Validation.lua` | Pure server-side input validation helpers |
 | `src/ReplicatedStorage/Shooter/TwoBone.lua` | Pure two-bone IK solver used by the viewmodel |
+| `src/ReplicatedStorage/Shooter/Footstep.lua` | Pure footstep cadence and landing resolver |
 | `src/ServerScriptService/Bootstrap.server.lua` | Remotes, authoritative shooting, ammo, injury and respawn |
-| `src/ReplicatedFirst/Loading.client.lua` | Preloads content and displays the join loading screen |\n| `src/ServerScriptService/Lobby.server.lua` | Builds the operations lobby and validates deployment |\n| `src/StarterPlayer/StarterPlayerScripts/Lobby.client.lua` | Lobby interface and deployment request |\n| `src/ServerScriptService/ModernTrainingFacility.server.lua` | Builds the facility, lighting and signage |
+| `src/ReplicatedFirst/Loading.client.lua` | Preloads content and displays the join loading screen |
+| `src/ServerScriptService/Lobby.server.lua` | Builds the operations lobby and validates deployment |
+| `src/StarterPlayer/StarterPlayerScripts/Lobby.client.lua` | Lobby interface and deployment request |
+| `src/ServerScriptService/ModernTrainingFacility.server.lua` | Builds the facility, lighting and signage |
 | `src/ServerScriptService/Interactables.server.lua` | Wires security door prompts and animation |
 | `src/StarterPlayer/StarterPlayerScripts/Client.client.lua` | Input, firing intent, ammo mirror, touch controls |
 | `src/StarterPlayer/StarterPlayerScripts/Movement.client.lua` | Movement speeds, FOV, camera bob and crouch drop |
@@ -132,15 +154,23 @@ attributes, documented in `docs/ARCHITECTURE.md`.
 
 No audio assets ship with this repository. Every sound id in
 `Config.Audio.SoundIds` is an empty string, and the audio system stays silent
-instead of requesting a missing asset. Licensed asset slots, licensing
-requirements and the documentation table to fill in are described in
+instead of requesting a missing asset.
+
+The routing and timing are complete around those empty slots: a master group with
+separate ambience, footsteps, interface, weapon, hit-feedback and reserved
+critical groups, pooled one-shots so rapid fire cannot clip, material-aware
+footsteps whose cadence follows real speed, landing impacts scaled by fall
+speed, and ambience that ducks during the critical state. Supplying licensed ids
+is the only change needed to make the game audible. Licensed asset slots,
+licensing requirements and the documentation table to fill in are described in
 `docs/AUDIO.md`.
 
 ## Testing status
 
 - All Luau source files compile cleanly with the Luau compiler.
-- 27 headless tests pass for the pure modules (configuration integrity, spring
-  behaviour, movement state solving, hit zones, validation and two-bone IK).
+- 37 headless tests pass for the pure modules (configuration integrity, spring
+  behaviour, movement state solving, hit zones, validation, two-bone IK and
+  footstep cadence).
 - Nothing here has been played in Roblox Studio yet. Visual quality, animation
   feel, camera behaviour, multiplayer, respawning and mobile layout all still
   need a real Studio playtest. `docs/TESTING.md` lists exactly what is verified,

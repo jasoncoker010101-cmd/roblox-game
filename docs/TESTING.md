@@ -13,7 +13,7 @@ These checks run outside Roblox and do not need Studio.
 Every Luau file under `src/` compiles with the official Luau compiler:
 
 ```
-for f in $(find src -name "*.lua"); do luau-compile --binary "$f" > /dev/null; done
+for f in $(find src tests -name "*.lua"); do luau-compile --binary "$f" > /dev/null; done
 ```
 
 This catches syntax errors, malformed table constructors and unbalanced blocks.
@@ -26,12 +26,16 @@ children at runtime.
 luau tests/run.luau
 ```
 
-27 tests covering the pure modules:
+37 tests covering the pure modules:
 
 - Configuration integrity: required sections exist, numeric tuning values are
   inside sane ranges, the aim FOV is narrower than the base FOV and the sprint
   FOV is wider, ammunition and reload values are positive, and every remote name
-  in `Config.Remotes` is a non-empty distinct string (at least six).
+  in `Config.Remotes` is a non-empty distinct string (at least six). It also
+  checks that every audio slot exists and is a string (so a missing slot is
+  caught rather than silently ignored at runtime), that each mix group volume is
+  between 0 and 1, and that the footstep tuning table keeps sprint faster than
+  walk and crouch slower than walk.
 - `Spring`: settles toward its target, never overshoots unreasonably, survives a
   large `dt`, and does not produce NaN when fed a non-finite target.
 - `CharacterState`: crouch is slower than walk, sprint is faster than walk,
@@ -45,6 +49,13 @@ luau tests/run.luau
 - `TwoBone`: returns an elbow for a reachable target, keeps bone lengths when the
   target is out of reach, handles a zero-length bone, and produces a finite
   result for a degenerate pole vector.
+- `Footstep`: resolves a grounded, moving walk into the walk interval; keeps
+  sprint faster than walk and crouch slower than both; never lets crouch inherit
+  a sprint cadence; stretches the interval for an impaired or slowed walk and
+  tightens it at high speed within the configured clamp; returns no step when the
+  character is stationary or airborne, or when the movement input is missing;
+  keeps volume and pitch inside sane bounds; and resolves landing impacts that
+  scale with fall speed while ignoring small hops.
 
 ## Reviewed by inspection
 
@@ -63,6 +74,19 @@ likely places for a mistake to survive:
   opening in the east wall, and all signage faces into the room.
 - HUD layout: panels are anchored to their own corner with matching scale
   anchors, so scaling cannot drift them off screen.
+- Lobby terminal stacking: every element is positioned bottom-up from measured
+  pixel offsets and column widths derive from one another, so the headline,
+  description, status rows and button cannot overlap or run past the panel edge
+  at the widths the layout clamps to.
+- Loading completion report: the final percentage is computed from the preload
+  report rather than from elapsed time, so a failed or timed-out batch cannot
+  display as fully loaded.
+- Audio lifecycle: one-shot sounds come from bounded voice pools, character-scoped
+  voices are stopped on respawn, and the ambience duck is always cleared, so
+  repeated deaths cannot stack loops or leave the mix quiet.
+- Camera ownership: the client sets camera mode from the server-replicated
+  `Deployed` attribute and the server never writes `Humanoid.WalkSpeed`, so the
+  two cannot fight over movement speed.
 
 ## Not verified — requires Roblox Studio
 
@@ -105,8 +129,10 @@ Everything below needs a real playtest and cannot be validated headlessly.
 
 ## Suggested Studio checklist
 
-1. Press Play, confirm the character spawns on the pad facing the facility with a
-   stable first-person camera and visible weapon.
+1. Press Play, confirm the loading screen shows, the character spawns in the
+   lobby, and the terminal reports deployment success only after the server
+   confirms it. Then confirm the deployed character stands on the facility pad
+   with a stable first-person camera and a visible weapon.
 2. Walk, sprint, crouch, jump and stop; confirm no camera snap, no drift, no
    rising off the floor and a smooth return to idle.
 3. Aim, fire a full magazine, reload, and confirm the ammo panel, reload bar and
@@ -117,5 +143,7 @@ Everything below needs a real playtest and cannot be validated headlessly.
    refuses activation from far away.
 6. Die and respawn several times; confirm camera, weapon, HUD and ammo all reset.
 7. Run a two-player local server and repeat firing, doors and respawn.
-8. Test in the Device Emulator on a phone size and confirm the HUD and touch
-   buttons stay on screen.
+8. Test in the Device Emulator on a phone size and confirm the HUD, the lobby
+   terminal and the touch buttons stay on screen and readable.
+9. Join with a throttled connection and confirm the loading screen still exits,
+   and that it reports unavailable content instead of claiming a full load.

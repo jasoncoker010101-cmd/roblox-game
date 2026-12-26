@@ -10,6 +10,7 @@ local CharacterState = require("../src/ReplicatedStorage/Shooter/CharacterState"
 local HitZones = require("../src/ReplicatedStorage/Shooter/HitZones")
 local Validation = require("../src/ReplicatedStorage/Shooter/Validation")
 local TwoBone = require("../src/ReplicatedStorage/Shooter/TwoBone")
+local Footstep = require("../src/ReplicatedStorage/Shooter/Footstep")
 
 local passed = 0
 local failed = 0
@@ -287,6 +288,107 @@ test("two bone solver survives a pole parallel to the chain", function()
     local ex, ey, ez = TwoBone.solve(0, 0, 0, 0, 0, -1.6, 1, 1, 0, 0, -1)
     expect(ex ~= nil, "should fall back to a stable perpendicular")
     expect(isFinite(ex) and isFinite(ey) and isFinite(ez), "finite elbow")
+end)
+
+-- Footstep timing -------------------------------------------------------------
+
+test("footsteps never play while standing still or airborne", function()
+    local still = Footstep.resolve({ moving = false, grounded = true, speed = 0 }, Config.Audio.Footstep)
+    expect(still.shouldStep == false, "stationary characters must stay silent")
+    expect(still.volume == 0, "stationary volume")
+
+    local air = Footstep.resolve({ moving = true, grounded = false, speed = 16 }, Config.Audio.Footstep)
+    expect(air.shouldStep == false, "airborne characters must stay silent")
+end)
+
+test("sprint cadence is faster than walk and walk faster than crouch", function()
+    local tuning = Config.Audio.Footstep
+    local walk = Footstep.resolve({ moving = true, grounded = true, speed = 16 }, tuning)
+    local sprint = Footstep.resolve({ moving = true, grounded = true, sprinting = true, speed = 23 }, tuning)
+    local crouch = Footstep.resolve({ moving = true, grounded = true, crouching = true, speed = 8 }, tuning)
+
+    expect(walk.shouldStep and sprint.shouldStep and crouch.shouldStep, "all three states step")
+    expect(sprint.interval < walk.interval, "sprint must step faster than walk")
+    expect(walk.interval < crouch.interval, "walk must step faster than crouch")
+    expect(crouch.volume < walk.volume, "crouch footsteps must be quieter")
+    expect(crouch.sample == "crouch", "crouch sample")
+    expect(sprint.sample == "sprint", "sprint sample")
+end)
+
+test("sprint is suppressed while crouching", function()
+    local decision = Footstep.resolve(
+        { moving = true, grounded = true, sprinting = true, crouching = true, speed = 8 },
+        Config.Audio.Footstep
+    )
+    expect(decision.sample == "crouch", "crouch must win over sprint")
+    expect(decision.reason == "crouch", "reason should report crouch")
+end)
+
+test("impairment slows the cadence instead of resetting it", function()
+    local tuning = Config.Audio.Footstep
+    local healthy = Footstep.resolve({ moving = true, grounded = true, speed = 16 }, tuning)
+    local impaired = Footstep.resolve({ moving = true, grounded = true, speed = 16 * 0.55 }, tuning)
+
+    expect(impaired.interval > healthy.interval, "slower movement must stretch the interval")
+    expect(impaired.interval <= 3, "interval must stay bounded")
+    expect(isFinite(impaired.interval), "interval must be finite")
+end)
+
+test("metal floors select the metal sample", function()
+    local decision = Footstep.resolve({ moving = true, grounded = true, metal = true, speed = 16 }, Config.Audio.Footstep)
+    expect(decision.sample == "metal", "metal sample")
+end)
+
+test("footstep pitch jitter stays symmetric and bounded", function()
+    local decision = Footstep.resolve({ moving = true, grounded = true, speed = 16 }, Config.Audio.Footstep)
+    expect(decision.pitchMin < 1 and decision.pitchMax > 1, "jitter must vary the pitch")
+    expectNear(decision.pitchMin + decision.pitchMax, 2, 1e-6, "jitter must be centred on 1")
+end)
+
+test("footstep resolve tolerates hostile input", function()
+    local decision = Footstep.resolve(nil, nil)
+    expect(decision.shouldStep == false, "nil input must not step")
+    expect(isFinite(decision.interval) and decision.interval > 0, "bounded interval")
+
+    local weird = Footstep.resolve(
+        { moving = true, grounded = true, speed = 0 / 0, sprinting = "yes" },
+        { WalkInterval = 0 / 0, MinCadenceScale = -4, MaxCadenceScale = 0 / 0 }
+    )
+    expect(isFinite(weird.interval) and weird.interval > 0, "malformed tuning must fall back")
+    expect(isFinite(weird.volume), "malformed volume must fall back")
+end)
+
+test("landing impact ignores small drops and scales with fall speed", function()
+    local tuning = Config.Audio.Footstep
+    expect(Footstep.resolveLanding(3, tuning) == nil, "a hop should stay silent")
+
+    local soft = Footstep.resolveLanding(20, tuning)
+    local hard = Footstep.resolveLanding(70, tuning)
+    expect(soft ~= nil and hard ~= nil, "real falls should land")
+    expect(hard.volume > soft.volume, "harder landings are louder")
+    expect(hard.pitch < soft.pitch, "harder landings sit lower")
+    expect(Footstep.resolveLanding(nil, nil) == nil, "nil fall speed is silent")
+end)
+
+-- Configuration integrity for the newer presentation values -------------------
+
+test("viewmodel presentation tuning is bounded", function()
+    local viewmodel = Config.Viewmodel
+    expect(viewmodel.CrouchSwayScale > 0 and viewmodel.CrouchSwayScale <= 1, "crouch sway must damp motion")
+    expect(viewmodel.AimIdleSwayScale >= 0 and viewmodel.AimIdleSwayScale < 1, "aim must steady idle sway")
+    expect(viewmodel.CameraClearance > 0, "camera clearance")
+end)
+
+test("audio hierarchy volumes are sane", function()
+    local audio = Config.Audio
+    for _, key in ipairs({ "MasterVolume", "AmbientVolume", "FootstepVolume", "WeaponVolume", "UiVolume", "FeedbackVolume", "CriticalVolume" }) do
+        local value = audio[key]
+        expect(type(value) == "number" and value >= 0 and value <= 1, "volume out of range: " .. key)
+    end
+    expect(audio.AmbientCriticalDuck > 0 and audio.AmbientCriticalDuck < 1, "duck must reduce ambience")
+    expect(audio.Footstep.WalkInterval > 0, "walk interval")
+    expect(audio.Footstep.SprintInterval < audio.Footstep.WalkInterval, "sprint interval must be tighter")
+    expect(audio.Footstep.CrouchInterval > audio.Footstep.WalkInterval, "crouch interval must be looser")
 end)
 
 -- Report ---------------------------------------------------------------------

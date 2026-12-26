@@ -1,4 +1,11 @@
 -- Operations lobby interface. The server validates and performs deployment.
+--
+-- Layout intent: the lobby is a real room, so the interface sits in the lower
+-- left as an access terminal instead of covering the screen. The room itself
+-- stays visible, which is what tells the player where they are. On narrow or
+-- short viewports the terminal reflows to full width and drops the secondary
+-- readouts rather than squashing type.
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -10,6 +17,18 @@ local remotes = ReplicatedStorage:WaitForChild("LobbyRemotes")
 local deployRemote = remotes:WaitForChild("Deploy")
 local resultRemote = remotes:WaitForChild("DeployResult")
 
+local UI = {
+    Panel = Color3.fromRGB(13, 21, 29),
+    PanelEdge = Color3.fromRGB(58, 84, 98),
+    Text = Color3.fromRGB(236, 242, 245),
+    Muted = Color3.fromRGB(148, 168, 178),
+    Faint = Color3.fromRGB(104, 128, 140),
+    Accent = Color3.fromRGB(84, 197, 211),
+    AccentBright = Color3.fromRGB(120, 222, 232),
+    AccentDeep = Color3.fromRGB(56, 154, 168),
+    Good = Color3.fromRGB(110, 208, 166),
+}
+
 local gui = Instance.new("ScreenGui")
 gui.Name = "OperationsLobbyUI"
 gui.IgnoreGuiInset = true
@@ -18,353 +37,511 @@ gui.DisplayOrder = 50
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = playerGui
 
-local root = Instance.new("Frame")
-root.Size = UDim2.fromScale(1, 1)
-root.BackgroundColor3 = Color3.fromRGB(8, 13, 19)
-root.BackgroundTransparency = 0.12
-root.BorderSizePixel = 0
-root.Parent = gui
-
-local topBar = Instance.new("Frame")
-topBar.Size = UDim2.new(1, 0, 0, 66)
-topBar.BackgroundColor3 = Color3.fromRGB(13, 21, 29)
-topBar.BackgroundTransparency = 0.06
-topBar.BorderSizePixel = 0
-topBar.Parent = root
-
-local brandMark = Instance.new("Frame")
-brandMark.Position = UDim2.new(0, 34, 0.5, -13)
-brandMark.Size = UDim2.fromOffset(4, 26)
-brandMark.BackgroundColor3 = Color3.fromRGB(75, 205, 216)
-brandMark.BorderSizePixel = 0
-brandMark.Parent = topBar
-
-local brand = Instance.new("TextLabel")
-brand.BackgroundTransparency = 1
-brand.Position = UDim2.new(0, 49, 0, 0)
-brand.Size = UDim2.new(0, 270, 1, 0)
-brand.Font = Enum.Font.GothamBold
-brand.Text = "FIELD OPERATIONS"
-brand.TextColor3 = Color3.fromRGB(232, 240, 243)
-brand.TextSize = 15
-brand.TextXAlignment = Enum.TextXAlignment.Left
-brand.Parent = topBar
-
-local topRight = Instance.new("TextLabel")
-topRight.BackgroundTransparency = 1
-topRight.AnchorPoint = Vector2.new(1, 0)
-topRight.Position = UDim2.new(1, -34, 0, 0)
-topRight.Size = UDim2.new(0, 250, 1, 0)
-topRight.Font = Enum.Font.GothamMedium
-topRight.Text = "SECURE SESSION  /  SECTOR A"
-topRight.TextColor3 = Color3.fromRGB(126, 154, 166)
-topRight.TextSize = 10
-topRight.TextXAlignment = Enum.TextXAlignment.Right
-topRight.Parent = topBar
-
-local content = Instance.new("Frame")
-content.BackgroundTransparency = 1
-content.AnchorPoint = Vector2.new(0.5, 0.5)
-content.Position = UDim2.fromScale(0.5, 0.54)
-content.Size = UDim2.new(0.84, 0, 0.72, 0)
-content.Parent = root
-
-local maxWidth = Instance.new("UISizeConstraint")
-maxWidth.MaxSize = Vector2.new(1080, 620)
-maxWidth.MinSize = Vector2.new(300, 360)
-maxWidth.Parent = content
-
-local left = Instance.new("Frame")
-left.BackgroundTransparency = 1
-left.Size = UDim2.new(0.56, -18, 1, 0)
-left.Parent = content
-
-local kicker = Instance.new("TextLabel")
-kicker.BackgroundTransparency = 1
-kicker.Position = UDim2.new(0, 0, 0.08, 0)
-kicker.Size = UDim2.new(1, 0, 0, 22)
-kicker.Font = Enum.Font.GothamBold
-kicker.Text = "TRAINING DIVISION     /     ACCESS TERMINAL 01"
-kicker.TextColor3 = Color3.fromRGB(91, 194, 207)
-kicker.TextSize = 10
-kicker.TextXAlignment = Enum.TextXAlignment.Left
-kicker.Parent = left
-
-local headline = Instance.new("TextLabel")
-headline.BackgroundTransparency = 1
-headline.Position = UDim2.new(0, 0, 0.19, 0)
-headline.Size = UDim2.new(1, 0, 0, 112)
-headline.Font = Enum.Font.GothamBlack
-headline.Text = "READY FOR\nDEPLOYMENT"
-headline.TextColor3 = Color3.fromRGB(239, 244, 246)
-headline.TextSize = 39
-headline.TextXAlignment = Enum.TextXAlignment.Left
-headline.TextYAlignment = Enum.TextYAlignment.Top
-headline.Parent = left
-
-local description = Instance.new("TextLabel")
-description.BackgroundTransparency = 1
-description.Position = UDim2.new(0, 0, 0.49, 0)
-description.Size = UDim2.new(0.9, 0, 0, 54)
-description.Font = Enum.Font.Gotham
-description.Text = "The training facility is online. Review the session status, then enter Sector A."
-description.TextColor3 = Color3.fromRGB(156, 171, 181)
-description.TextSize = 14
-description.TextWrapped = true
-description.TextXAlignment = Enum.TextXAlignment.Left
-description.TextYAlignment = Enum.TextYAlignment.Top
-description.Parent = left
-
-local divider = Instance.new("Frame")
-divider.Position = UDim2.new(0, 0, 0.68, 0)
-divider.Size = UDim2.new(0.78, 0, 0, 1)
-divider.BackgroundColor3 = Color3.fromRGB(55, 75, 87)
-divider.BorderSizePixel = 0
-divider.Parent = left
-
-local sessionInfo = Instance.new("TextLabel")
-sessionInfo.BackgroundTransparency = 1
-sessionInfo.Position = UDim2.new(0, 0, 0.72, 0)
-sessionInfo.Size = UDim2.new(0.85, 0, 0, 44)
-sessionInfo.Font = Enum.Font.GothamMedium
-sessionInfo.Text = "SESSION     STANDARD TRAINING\nLOCATION   SECTOR A  /  MAIN FLOOR"
-sessionInfo.TextColor3 = Color3.fromRGB(125, 148, 160)
-sessionInfo.TextSize = 10
-sessionInfo.TextXAlignment = Enum.TextXAlignment.Left
-sessionInfo.TextYAlignment = Enum.TextYAlignment.Top
-sessionInfo.Parent = left
-
-local card = Instance.new("Frame")
-card.AnchorPoint = Vector2.new(1, 0.5)
-card.Position = UDim2.new(1, 0, 0.5, 0)
-card.Size = UDim2.new(0.39, 0, 0.78, 0)
-card.BackgroundColor3 = Color3.fromRGB(17, 27, 36)
-card.BorderSizePixel = 0
-card.Parent = content
-
-local cardCorner = Instance.new("UICorner")
-cardCorner.CornerRadius = UDim.new(0, 5)
-cardCorner.Parent = card
-
-local cardStroke = Instance.new("UIStroke")
-cardStroke.Color = Color3.fromRGB(62, 91, 105)
-cardStroke.Transparency = 0.48
-cardStroke.Thickness = 1
-cardStroke.Parent = card
-
-local cardTop = Instance.new("Frame")
-cardTop.Size = UDim2.new(1, 0, 0, 3)
-cardTop.BackgroundColor3 = Color3.fromRGB(75, 195, 207)
-cardTop.BorderSizePixel = 0
-cardTop.Parent = card
-
-local cardLabel = Instance.new("TextLabel")
-cardLabel.BackgroundTransparency = 1
-cardLabel.Position = UDim2.new(0, 22, 0, 24)
-cardLabel.Size = UDim2.new(1, -44, 0, 20)
-cardLabel.Font = Enum.Font.GothamBold
-cardLabel.Text = "FACILITY OVERVIEW"
-cardLabel.TextColor3 = Color3.fromRGB(193, 211, 218)
-cardLabel.TextSize = 11
-cardLabel.TextXAlignment = Enum.TextXAlignment.Left
-cardLabel.Parent = card
-
-local statusDot = Instance.new("Frame")
-statusDot.Position = UDim2.new(0, 22, 0, 68)
-statusDot.Size = UDim2.fromOffset(7, 7)
-statusDot.BackgroundColor3 = Color3.fromRGB(92, 214, 160)
-statusDot.BorderSizePixel = 0
-statusDot.Parent = card
-local dotCorner = Instance.new("UICorner")
-dotCorner.CornerRadius = UDim.new(1, 0)
-dotCorner.Parent = statusDot
-
-local statusText = Instance.new("TextLabel")
-statusText.BackgroundTransparency = 1
-statusText.Position = UDim2.new(0, 39, 0, 59)
-statusText.Size = UDim2.new(1, -61, 0, 25)
-statusText.Font = Enum.Font.GothamBold
-statusText.Text = "SYSTEMS ONLINE"
-statusText.TextColor3 = Color3.fromRGB(135, 214, 177)
-statusText.TextSize = 10
-statusText.TextXAlignment = Enum.TextXAlignment.Left
-statusText.Parent = card
-
-local cardDivider = Instance.new("Frame")
-cardDivider.Position = UDim2.new(0, 22, 0, 101)
-cardDivider.Size = UDim2.new(1, -44, 0, 1)
-cardDivider.BackgroundColor3 = Color3.fromRGB(52, 70, 82)
-cardDivider.BorderSizePixel = 0
-cardDivider.Parent = card
-
-local function infoRow(labelText, valueText, y)
-    local label = Instance.new("TextLabel")
-    label.BackgroundTransparency = 1
-    label.Position = UDim2.new(0, 22, 0, y)
-    label.Size = UDim2.new(0.45, 0, 0, 20)
-    label.Font = Enum.Font.GothamMedium
-    label.Text = labelText
-    label.TextColor3 = Color3.fromRGB(112, 137, 149)
-    label.TextSize = 9
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.Parent = card
-
-    local value = Instance.new("TextLabel")
-    value.BackgroundTransparency = 1
-    value.Position = UDim2.new(0.45, 0, 0, y)
-    value.Size = UDim2.new(0.55, -22, 0, 20)
-    value.Font = Enum.Font.GothamBold
-    value.Text = valueText
-    value.TextColor3 = Color3.fromRGB(204, 219, 224)
-    value.TextSize = 9
-    value.TextXAlignment = Enum.TextXAlignment.Right
-    value.Parent = card
+local function newFrame(name, parent, properties)
+    local frame = Instance.new("Frame")
+    frame.Name = name
+    frame.BackgroundTransparency = 1
+    frame.BorderSizePixel = 0
+    for key, value in pairs(properties or {}) do
+        frame[key] = value
+    end
+    frame.Parent = parent
+    return frame
 end
 
-infoRow("LOCATION", "SECTOR A", 119)
-infoRow("MODE", "TRAINING", 151)
-infoRow("ACCESS", "GRANTED", 183)
+local function newLabel(name, parent, properties)
+    local label = Instance.new("TextLabel")
+    label.Name = name
+    label.BackgroundTransparency = 1
+    label.BorderSizePixel = 0
+    label.Font = Enum.Font.Gotham
+    label.TextColor3 = UI.Text
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.TextYAlignment = Enum.TextYAlignment.Top
+    for key, value in pairs(properties or {}) do
+        label[key] = value
+    end
+    label.Parent = parent
+    return label
+end
+
+-- Top bar ---------------------------------------------------------------------
+
+local topBar = newFrame("TopBar", gui, {
+    Size = UDim2.new(1, 0, 0, 54),
+    BackgroundColor3 = Color3.fromRGB(10, 16, 23),
+    BackgroundTransparency = 0.12,
+    BorderSizePixel = 0,
+})
+
+local brandMark = newFrame("BrandMark", topBar, {
+    Position = UDim2.new(0, 26, 0.5, -11),
+    Size = UDim2.fromOffset(3, 22),
+    BackgroundColor3 = UI.Accent,
+    BackgroundTransparency = 0,
+})
+
+local brand = newLabel("Brand", topBar, {
+    Position = UDim2.new(0, 39, 0, 0),
+    Size = UDim2.new(0, 300, 1, 0),
+    Font = Enum.Font.GothamBold,
+    Text = "FIELD OPERATIONS",
+    TextSize = 14,
+    TextColor3 = UI.Text,
+})
+
+local brandSub = newLabel("BrandSub", topBar, {
+    Position = UDim2.new(0, 200, 0, 0),
+    Size = UDim2.new(0, 320, 1, 0),
+    Font = Enum.Font.GothamMedium,
+    Text = "TRAINING DIVISION",
+    TextSize = 10,
+    TextColor3 = UI.Faint,
+})
+
+local topRight = newLabel("TopRight", topBar, {
+    AnchorPoint = Vector2.new(1, 0),
+    Position = UDim2.new(1, -26, 0, 0),
+    Size = UDim2.new(0, 280, 1, 0),
+    Font = Enum.Font.GothamMedium,
+    Text = "SECURE SESSION  /  SECTOR A",
+    TextSize = 10,
+    TextColor3 = UI.Muted,
+    TextXAlignment = Enum.TextXAlignment.Right,
+})
+
+local topHairline = newFrame("TopHairline", topBar, {
+    Position = UDim2.new(0, 0, 1, -1),
+    Size = UDim2.new(1, 0, 0, 1),
+    BackgroundColor3 = Color3.fromRGB(48, 70, 84),
+    BackgroundTransparency = 0.55,
+    BorderSizePixel = 0,
+})
+
+-- Facility status card --------------------------------------------------------
+
+local statusCard = newFrame("StatusCard", gui, {
+    AnchorPoint = Vector2.new(1, 0),
+    Position = UDim2.new(1, -26, 0, 78),
+    Size = UDim2.fromOffset(250, 112),
+    BackgroundColor3 = UI.Panel,
+    BackgroundTransparency = 0.15,
+    BorderSizePixel = 0,
+})
+
+local statusCardCorner = Instance.new("UICorner")
+statusCardCorner.CornerRadius = UDim.new(0, 4)
+statusCardCorner.Parent = statusCard
+
+local statusCardStroke = Instance.new("UIStroke")
+statusCardStroke.Color = UI.PanelEdge
+statusCardStroke.Transparency = 0.55
+statusCardStroke.Thickness = 1
+statusCardStroke.Parent = statusCard
+
+newLabel("StatusCardTitle", statusCard, {
+    Position = UDim2.new(0, 16, 0, 14),
+    Size = UDim2.new(1, -32, 0, 14),
+    Font = Enum.Font.GothamBold,
+    Text = "FACILITY STATUS",
+    TextSize = 9,
+    TextColor3 = UI.Faint,
+})
+
+local statusDot = newFrame("StatusDot", statusCard, {
+    Position = UDim2.new(0, 16, 0, 40),
+    Size = UDim2.fromOffset(6, 6),
+    BackgroundColor3 = UI.Good,
+    BackgroundTransparency = 0,
+    BorderSizePixel = 0,
+})
+local statusDotCorner = Instance.new("UICorner")
+statusDotCorner.CornerRadius = UDim.new(1, 0)
+statusDotCorner.Parent = statusDot
+
+newLabel("StatusCardValue", statusCard, {
+    Position = UDim2.new(0, 30, 0, 34),
+    Size = UDim2.new(1, -46, 0, 16),
+    Font = Enum.Font.GothamBold,
+    Text = "ALL SYSTEMS ONLINE",
+    TextSize = 10,
+    TextColor3 = UI.Good,
+})
+
+newLabel("StatusCardLocation", statusCard, {
+    Position = UDim2.new(0, 16, 0, 62),
+    Size = UDim2.new(1, -32, 0, 14),
+    Font = Enum.Font.GothamMedium,
+    Text = "SECTOR A  /  MAIN FLOOR",
+    TextSize = 9,
+    TextColor3 = UI.Muted,
+})
+
+newLabel("StatusCardSession", statusCard, {
+    Position = UDim2.new(0, 16, 0, 82),
+    Size = UDim2.new(1, -32, 0, 14),
+    Font = Enum.Font.Gotham,
+    Text = "ACCESS LEVEL  STANDARD",
+    TextSize = 9,
+    TextColor3 = UI.Faint,
+})
+
+-- Terminal panel --------------------------------------------------------------
+
+local panel = newFrame("Terminal", gui, {
+    AnchorPoint = Vector2.new(0, 1),
+    Position = UDim2.new(0, 26, 1, -26),
+    Size = UDim2.fromOffset(468, 420),
+    BackgroundColor3 = UI.Panel,
+    BackgroundTransparency = 0.08,
+    BorderSizePixel = 0,
+})
+
+local panelCorner = Instance.new("UICorner")
+panelCorner.CornerRadius = UDim.new(0, 5)
+panelCorner.Parent = panel
+
+local panelStroke = Instance.new("UIStroke")
+panelStroke.Color = UI.PanelEdge
+panelStroke.Transparency = 0.45
+panelStroke.Thickness = 1
+panelStroke.Parent = panel
+
+local panelAccent = newFrame("PanelAccent", panel, {
+    Position = UDim2.new(0, 0, 0, 0),
+    Size = UDim2.new(1, 0, 0, 2),
+    BackgroundColor3 = UI.Accent,
+    BackgroundTransparency = 0,
+    BorderSizePixel = 0,
+})
+
+local kicker = newLabel("Kicker", panel, {
+    Size = UDim2.new(1, -56, 0, 16),
+    Font = Enum.Font.GothamBold,
+    Text = "ACCESS TERMINAL 01  /  TRAINING DIVISION",
+    TextSize = 9,
+    TextColor3 = UI.Accent,
+})
+
+local headline = newLabel("Headline", panel, {
+    Size = UDim2.fromOffset(360, 72),
+    Font = Enum.Font.GothamBlack,
+    Text = "READY FOR\nDEPLOYMENT",
+    TextSize = 29,
+    TextColor3 = UI.Text,
+    TextYAlignment = Enum.TextYAlignment.Top,
+})
+
+local description = newLabel("Description", panel, {
+    Size = UDim2.new(1, -72, 0, 36),
+    Font = Enum.Font.Gotham,
+    Text = "The training facility is online. Review the session status, then enter Sector A.",
+    TextSize = 12,
+    TextColor3 = UI.Muted,
+    TextWrapped = true,
+    TextYAlignment = Enum.TextYAlignment.Top,
+})
+
+local divider = newFrame("Divider", panel, {
+    Size = UDim2.new(1, -56, 0, 1),
+    BackgroundColor3 = Color3.fromRGB(52, 74, 88),
+    BackgroundTransparency = 0.35,
+    BorderSizePixel = 0,
+})
+
+local rows = {}
+local function infoRow(key, labelText, valueText)
+    local label = newLabel("RowLabel" .. key, panel, {
+        Size = UDim2.fromOffset(140, 16),
+        Font = Enum.Font.GothamMedium,
+        Text = labelText,
+        TextSize = 9,
+        TextColor3 = UI.Faint,
+    })
+
+    local value = newLabel("RowValue" .. key, panel, {
+        Size = UDim2.fromOffset(200, 16),
+        Font = Enum.Font.GothamBold,
+        Text = valueText,
+        TextSize = 9,
+        TextColor3 = Color3.fromRGB(206, 221, 226),
+        TextXAlignment = Enum.TextXAlignment.Left,
+    })
+
+    table.insert(rows, { label = label, value = value })
+end
+
+infoRow("Status", "FACILITY", "ONLINE")
+infoRow("Location", "LOCATION", "SECTOR A  /  MAIN FLOOR")
+infoRow("Mode", "MODE", "STANDARD TRAINING")
+
+local hint = newLabel("Hint", panel, {
+    Size = UDim2.new(1, -56, 0, 14),
+    Font = Enum.Font.GothamMedium,
+    Text = "DEPLOYMENT WILL BEGIN IMMEDIATELY",
+    TextSize = 8,
+    TextColor3 = UI.Faint,
+})
 
 local button = Instance.new("TextButton")
-button.AnchorPoint = Vector2.new(0.5, 1)
-button.Position = UDim2.new(0.5, 0, 1, -24)
-button.Size = UDim2.new(1, -44, 0, 48)
-button.BackgroundColor3 = Color3.fromRGB(65, 171, 185)
+button.Name = "DeployButton"
+button.AnchorPoint = Vector2.new(0, 1)
+button.Position = UDim2.new(0, 28, 1, -20)
+button.Size = UDim2.new(1, -56, 0, 44)
+button.BackgroundColor3 = UI.Accent
+button.BackgroundTransparency = 0
 button.BorderSizePixel = 0
 button.AutoButtonColor = false
 button.Font = Enum.Font.GothamBold
 button.Text = "ENTER TRAINING"
-button.TextColor3 = Color3.fromRGB(8, 22, 29)
+button.TextColor3 = Color3.fromRGB(7, 20, 26)
 button.TextSize = 12
-button.Parent = card
+button.ZIndex = 2
+button.Parent = panel
 
 local buttonCorner = Instance.new("UICorner")
 buttonCorner.CornerRadius = UDim.new(0, 3)
 buttonCorner.Parent = button
 
 local buttonStroke = Instance.new("UIStroke")
-buttonStroke.Color = Color3.fromRGB(137, 226, 232)
-buttonStroke.Transparency = 0.62
+buttonStroke.Color = UI.AccentBright
+buttonStroke.Transparency = 0.55
+buttonStroke.Thickness = 1
 buttonStroke.Parent = button
 
-local hint = Instance.new("TextLabel")
-hint.BackgroundTransparency = 1
-hint.AnchorPoint = Vector2.new(0.5, 1)
-hint.Position = UDim2.new(0.5, 0, 1, -6)
-hint.Size = UDim2.new(1, -40, 0, 15)
-hint.Font = Enum.Font.Gotham
-hint.Text = "DEPLOYMENT WILL BEGIN IMMEDIATELY"
-hint.TextColor3 = Color3.fromRGB(111, 137, 148)
-hint.TextSize = 8
-hint.Parent = card
+-- Responsive layout -----------------------------------------------------------
 
--- Reflow the two-column terminal into a stacked layout on narrow screens.
 local camera = workspace.CurrentCamera
+local viewportConnection = nil
+local destroyed = false
+
+-- Pixel-exact stacking: each element is placed from the bottom of the panel up,
+-- so no two elements can overlap at any supported panel height.
 local function applyLayout()
-    local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-    if viewport.X < 720 then
-        content.Size = UDim2.new(0.9, 0, 0.78, 0)
-        maxWidth.MinSize = Vector2.new(260, 280)
-        left.Size = UDim2.new(1, 0, 0.39, 0)
-        card.AnchorPoint = Vector2.new(0.5, 0)
-        card.Position = UDim2.new(0.5, 0, 0.43, 0)
-        card.Size = UDim2.new(1, 0, 0.55, 0)
-        headline.TextSize = math.clamp(math.floor(viewport.X * 0.075), 24, 32)
-        description.TextSize = 12
-        brand.TextSize = 12
-        topRight.TextSize = 8
-    else
-        content.Size = UDim2.new(0.84, 0, 0.72, 0)
-        maxWidth.MinSize = Vector2.new(300, 360)
-        left.Size = UDim2.new(0.56, -18, 1, 0)
-        card.AnchorPoint = Vector2.new(1, 0.5)
-        card.Position = UDim2.new(1, 0, 0.5, 0)
-        card.Size = UDim2.new(0.39, 0, 0.78, 0)
-        headline.TextSize = 39
-        description.TextSize = 14
-        brand.TextSize = 15
-        topRight.TextSize = 10
+    if destroyed then
+        return
     end
+
+    local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+    local narrow = viewport.X < 760
+    local short = viewport.Y < 560
+
+    local panelWidth = if narrow then math.max(viewport.X - 32, 260) else math.clamp(viewport.X * 0.4, 380, 468)
+    local panelHeight = math.clamp(viewport.Y - 132, 268, 420)
+    local compact = panelHeight < 372
+
+    panel.Size = UDim2.fromOffset(panelWidth, panelHeight)
+    panel.Position = if narrow
+        then UDim2.new(0.5, 0, 1, -16)
+        else UDim2.new(0, 26, 1, -26)
+    panel.AnchorPoint = if narrow then Vector2.new(0.5, 1) else Vector2.new(0, 1)
+
+    -- Title block type scales with the available height, never below readable.
+    local headlineSize = if compact then 21 else math.clamp(math.floor(panelHeight * 0.069), 24, 29)
+    local headlineHeight = headlineSize * 2.5
+    local bodySize = if compact then 11 else 12
+    -- The description wraps to a third line on very narrow panels, so reserve
+    -- room for it instead of clipping the sentence.
+    local bodyLines = if panelWidth < 330 then 4.4 else 2.9
+    local bodyHeight = bodySize * bodyLines
+
+    local buttonHeight = if compact then 40 else 44
+    local buttonY = panelHeight - 20 - buttonHeight
+    button.Size = UDim2.new(1, -56, 0, buttonHeight)
+    button.Position = UDim2.new(0, 28, 0, buttonY)
+
+    local hintY = buttonY - 22
+    hint.Position = UDim2.new(0, 28, 0, hintY)
+    hint.Size = UDim2.new(1, -56, 0, 14)
+
+    local rowsVisible = not compact and panelWidth >= 340
+    local valueX = math.min(132, panelWidth * 0.38)
+    for _, row in ipairs(rows) do
+        row.label.Visible = rowsVisible
+        row.value.Visible = rowsVisible
+        -- Column widths derive from the label column so the two can never
+        -- overlap, whatever the panel width resolves to.
+        row.label.Size = UDim2.fromOffset(math.max(valueX - 36, 60), 16)
+        row.value.Position = UDim2.new(0, valueX, 0, row.value.Position.Y.Offset)
+        row.value.Size = UDim2.new(1, -(valueX + 28), 0, 16)
+    end
+
+    local cursor = hintY - 12
+    if rowsVisible then
+        for index = #rows, 1, -1 do
+            local row = rows[index]
+            cursor -= 18
+            row.label.Position = UDim2.new(0, 28, 0, cursor)
+            row.value.Position = UDim2.new(0, valueX, 0, cursor)
+            cursor -= 8
+        end
+        cursor -= 6
+    end
+
+    divider.Position = UDim2.new(0, 28, 0, cursor)
+    divider.Size = UDim2.new(1, -56, 0, 1)
+    cursor -= 14
+
+    description.Position = UDim2.new(0, 28, 0, cursor - bodyHeight)
+    description.Size = UDim2.new(1, -64, 0, bodyHeight)
+    description.TextSize = bodySize
+
+    headline.Position = UDim2.new(0, 27, 0, cursor - bodyHeight - 10 - headlineHeight)
+    headline.Size = UDim2.fromOffset(panelWidth - 60, headlineHeight)
+    headline.TextSize = headlineSize
+
+    kicker.Position = UDim2.new(0, 28, 0, cursor - bodyHeight - 10 - headlineHeight - 26)
+    kicker.Size = UDim2.new(1, -56, 0, 16)
+    kicker.TextSize = if compact then 8 else 9
+
+    topBar.Size = UDim2.new(1, 0, 0, if short then 44 else 54)
+    brand.Position = UDim2.new(0, 39, 0, 0)
+    brand.TextSize = if narrow then 12 else 14
+    brandSub.Visible = not narrow
+    topRight.Visible = viewport.X >= 720
+    topRight.TextSize = if narrow then 8 else 10
+
+    statusCard.Visible = viewport.X >= 1080 and viewport.Y >= 560
+    panelAccent.Size = UDim2.new(1, 0, 0, 2)
 end
 
-applyLayout()
-if camera then
-    camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyLayout)
-end
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+local function bindViewport()
+    if viewportConnection then
+        viewportConnection:Disconnect()
+        viewportConnection = nil
+    end
+
     camera = workspace.CurrentCamera
     if camera then
-        camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyLayout)
-        applyLayout()
+        viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyLayout)
     end
-end)
+
+    applyLayout()
+end
+
+bindViewport()
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindViewport)
+
+-- Deployment ------------------------------------------------------------------
 
 local pending = false
+local baseColor = UI.Accent
+
 local function setPending(value, message)
     pending = value
     button.Active = not value
     button.AutoButtonColor = not value
-    button.BackgroundColor3 = if value then Color3.fromRGB(59, 101, 111) else Color3.fromRGB(65, 171, 185)
+    button.BackgroundColor3 = if value then UI.AccentDeep else baseColor
     button.Text = if value then "CONNECTING..." else "ENTER TRAINING"
     if message then
         hint.Text = message
+        hint.TextColor3 = if value then UI.Accent else UI.Faint
     end
 end
 
 button.MouseEnter:Connect(function()
-    if not pending then
-        TweenService:Create(button, TweenInfo.new(0.15), { BackgroundColor3 = Color3.fromRGB(93, 199, 208) }):Play()
+    if pending or destroyed then
+        return
     end
-end)
-button.MouseLeave:Connect(function()
-    if not pending then
-        TweenService:Create(button, TweenInfo.new(0.15), { BackgroundColor3 = Color3.fromRGB(65, 171, 185) }):Play()
-    end
+    TweenService:Create(button, TweenInfo.new(0.14), { BackgroundColor3 = UI.AccentBright }):Play()
+    TweenService:Create(buttonStroke, TweenInfo.new(0.14), { Transparency = 0.2 }):Play()
 end)
 
+button.MouseLeave:Connect(function()
+    if pending or destroyed then
+        return
+    end
+    TweenService:Create(button, TweenInfo.new(0.18), { BackgroundColor3 = baseColor }):Play()
+    TweenService:Create(buttonStroke, TweenInfo.new(0.18), { Transparency = 0.55 }):Play()
+end)
+
+local deployAttempt = 0
+
 button.Activated:Connect(function()
-    if pending or player:GetAttribute("Deployed") == true then
+    if pending or destroyed or player:GetAttribute("Deployed") == true then
         return
     end
     setPending(true, "CONTACTING TRAINING FACILITY")
     deployRemote:FireServer()
+
+    -- The server always answers, but if a reply is ever lost the button must not
+    -- sit disabled forever. This watchdog only releases the interface; it never
+    -- claims deployment succeeded.
+    deployAttempt += 1
+    local attempt = deployAttempt
+    task.delay(10, function()
+        if destroyed or not pending or attempt ~= deployAttempt then
+            return
+        end
+        if player:GetAttribute("Deployed") == true then
+            return
+        end
+        setPending(false, "NO RESPONSE FROM FACILITY — TRY AGAIN")
+        hint.TextColor3 = Color3.fromRGB(226, 150, 132)
+    end)
 end)
 
+local function teardown()
+    if destroyed then
+        return
+    end
+
+    destroyed = true
+    if viewportConnection then
+        viewportConnection:Disconnect()
+        viewportConnection = nil
+    end
+
+    for _, descendant in ipairs(gui:GetDescendants()) do
+        if descendant:IsA("GuiObject") then
+            local properties = { BackgroundTransparency = 1 }
+            if descendant:IsA("TextLabel") or descendant:IsA("TextButton") or descendant:IsA("TextBox") then
+                properties.TextTransparency = 1
+            elseif descendant:IsA("ImageLabel") or descendant:IsA("ImageButton") then
+                properties.ImageTransparency = 1
+            end
+            TweenService:Create(descendant, TweenInfo.new(0.3), properties):Play()
+        elseif descendant:IsA("UIStroke") then
+            TweenService:Create(descendant, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+        end
+    end
+
+    task.delay(0.34, function()
+        gui:Destroy()
+    end)
+end
+
 resultRemote.OnClientEvent:Connect(function(success, message)
+    if destroyed then
+        return
+    end
+
     if success then
         hint.Text = "DEPLOYMENT CONFIRMED"
-        for _, descendant in ipairs(root:GetDescendants()) do
-            if descendant:IsA("GuiObject") then
-                local properties = { BackgroundTransparency = 1 }
-                if descendant:IsA("TextLabel") or descendant:IsA("TextButton") or descendant:IsA("TextBox") then
-                    properties.TextTransparency = 1
-                elseif descendant:IsA("ImageLabel") or descendant:IsA("ImageButton") then
-                    properties.ImageTransparency = 1
-                end
-                TweenService:Create(descendant, TweenInfo.new(0.35), properties):Play()
-            end
-        end
-        local fade = TweenService:Create(root, TweenInfo.new(0.4), { BackgroundTransparency = 1 })
-        fade:Play()
-        fade.Completed:Wait()
-        gui:Destroy()
+        hint.TextColor3 = UI.AccentBright
+        button.Text = "DEPLOYED"
+        teardown()
     else
         setPending(false, message or "DEPLOYMENT UNAVAILABLE — TRY AGAIN")
+        hint.TextColor3 = Color3.fromRGB(226, 150, 132)
     end
 end)
 
+-- The attribute is the authoritative signal: the interface leaves as soon as
+-- the server-confirmed deployment lands, even if the result remote is delayed.
 player:GetAttributeChangedSignal("Deployed"):Connect(function()
-    if player:GetAttribute("Deployed") == true and gui.Parent then
-        gui:Destroy()
+    if player:GetAttribute("Deployed") == true then
+        teardown()
     end
 end)
 
 if player:GetAttribute("Deployed") == true then
     gui:Destroy()
+    destroyed = true
 end
 
 UserInputService.InputBegan:Connect(function(input, processed)
-    if processed or not gui.Parent then
+    if processed or destroyed or not gui.Parent then
         return
     end
     if input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.KeypadEnter then

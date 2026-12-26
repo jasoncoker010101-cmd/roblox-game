@@ -54,6 +54,14 @@ local gui = create("ScreenGui", {
     ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 }, player:WaitForChild("PlayerGui"))
 
+-- The HUD is combat presentation. It stays hidden until the player has been
+-- deployed so the lobby terminal is not competing with ammo and health panels.
+local function applyDeployedVisibility()
+    gui.Enabled = player:GetAttribute("Deployed") == true
+end
+applyDeployedVisibility()
+player:GetAttributeChangedSignal("Deployed"):Connect(applyDeployedVisibility)
+
 -- Critical vignette: four soft edge gradients, kept at the screen border so it
 -- never washes out the centre of the view.
 local vignette = create("Frame", {

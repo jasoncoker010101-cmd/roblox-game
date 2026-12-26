@@ -9,6 +9,10 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 ReplicatedFirst:RemoveDefaultLoadingScreen()
 
+-- Reference point for the minimum on-screen time, measured from when the
+-- loading interface itself appears rather than from script start.
+local screenStartedAt = os.clock()
+
 local gui = Instance.new("ScreenGui")
 gui.Name = "ExperienceLoading"
 gui.IgnoreGuiInset = true
@@ -127,6 +131,16 @@ fill.BackgroundColor3 = Color3.fromRGB(78, 202, 214)
 fill.BorderSizePixel = 0
 fill.Parent = track
 
+-- A slow highlight travelling along the track while work is in progress. It is
+-- a motion cue only: the bar width and the percentage stay tied to real
+-- preload counts, so nothing here fakes progress.
+local sweep = Instance.new("Frame")
+sweep.Size = UDim2.new(0.16, 0, 1, 0)
+sweep.BackgroundColor3 = Color3.fromRGB(186, 245, 250)
+sweep.BackgroundTransparency = 0.45
+sweep.BorderSizePixel = 0
+sweep.Parent = track
+
 local footer = Instance.new("TextLabel")
 footer.BackgroundTransparency = 1
 footer.Position = UDim2.new(0.105, 0, 0.91, 0)
@@ -147,6 +161,22 @@ local function setProgress(value, message)
     end
 end
 
+local sweepRunning = true
+task.spawn(function()
+    local elapsed = 0
+    while sweepRunning do
+        elapsed += task.wait(1 / 30)
+        if not sweep.Parent then
+            break
+        end
+        local phase = (math.sin(elapsed * 1.5 - math.pi / 2) + 1) / 2
+        sweep.Position = UDim2.new(phase * 0.84, 0, 0, 0)
+    end
+    if sweep.Parent then
+        sweep.Visible = false
+    end
+end)
+
 local function isPreloadable(instance)
     return instance:IsA("ImageLabel")
         or instance:IsA("ImageButton")
@@ -164,8 +194,11 @@ end
 
 local function runLoading()
     setProgress(0.08, "CONNECTING TO EXPERIENCE")
-    if not game:IsLoaded() then
-        game.Loaded:Wait()
+    local connectStartedAt = os.clock()
+    -- Bounded wait: if the experience load signal never arrives the screen still
+    -- moves on instead of holding the player hostage.
+    while not game:IsLoaded() and os.clock() - connectStartedAt < 15 do
+        task.wait(0.05)
     end
 
     setProgress(0.18, "SCANNING CONTENT")
@@ -179,7 +212,7 @@ local function runLoading()
     if #preloadList == 0 then
         setProgress(0.9, "FINALIZING SESSION")
         task.wait(0.25)
-        return
+        return { total = 0, failed = 0, timedOut = false }
     end
 
     local completed = 0
@@ -207,7 +240,8 @@ local function runLoading()
         task.wait(0.1)
     end
 
-    if not finished then
+    local timedOut = not finished
+    if timedOut then
         setProgress(0.92, "CONTINUING WITH AVAILABLE CONTENT")
     elseif failed > 0 then
         setProgress(0.94, "FINALIZING  •  SOME OPTIONAL CONTENT UNAVAILABLE")
@@ -215,14 +249,50 @@ local function runLoading()
         setProgress(0.96, "FINALIZING SESSION")
     end
     task.wait(0.25)
+
+    return {
+        total = #preloadList,
+        completed = completed,
+        failed = failed,
+        timedOut = timedOut,
+    }
 end
 
-local ok, err = pcall(runLoading)
+local ok, report = pcall(runLoading)
 if not ok then
-    warn("[ExperienceLoading] Loading continued after a recoverable issue:", err)
+    warn("[ExperienceLoading] Loading continued after a recoverable issue:", report)
+    report = nil
 end
 
-setProgress(1, "READY")
+-- Keep the brand on screen long enough to read, but never longer than needed:
+-- the wait is capped by the minimum, not added on top of an already long load.
+sweepRunning = false
+local minimumVisible = 1.25
+local visibleFor = os.clock() - screenStartedAt
+if visibleFor < minimumVisible then
+    task.wait(minimumVisible - visibleFor)
+end
+
+-- Final readout. 100% is only shown when every asset actually loaded; a failed
+-- or timed-out optional asset leaves the bar at the real completion ratio so
+-- the screen never overstates what is ready.
+local finalProgress = 1
+local finalMessage = "READY"
+if not ok then
+    finalProgress = 1
+    finalMessage = "READY  •  CONTENT SCAN SKIPPED"
+elseif report and (report.timedOut or report.failed > 0) then
+    local completed = report.completed or 0
+    local failedCount = report.failed or 0
+    local succeeded = math.max(completed - failedCount, 0)
+    local ratio = if report.total and report.total > 0 then succeeded / report.total else 0
+    finalProgress = 0.2 + ratio * 0.79
+    finalMessage = if report.timedOut
+        then "READY  •  OPTIONAL CONTENT STILL LOADING"
+        else string.format("READY  •  %d ASSET%s UNAVAILABLE", failedCount, if failedCount == 1 then "" else "S")
+end
+
+setProgress(finalProgress, finalMessage)
 task.wait(0.2)
 
 for _, descendant in ipairs(gui:GetDescendants()) do

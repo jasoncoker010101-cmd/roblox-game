@@ -25,28 +25,51 @@ consistent and adjustable in one place:
 | --- | --- | --- |
 | `ShooterMaster` | `MasterVolume` | Parent level for all game audio |
 | `ShooterAmbient` | `AmbientVolume` | Ambient bed and machinery loop |
-| `ShooterFootsteps` | `FootstepVolume` | Footstep one-shots |
+| `ShooterFootsteps` | `FootstepVolume` | Footstep and landing one-shots |
+| `ShooterUI` | `UiVolume` | Interface clicks |
 | `ShooterWeapons` | `WeaponVolume` | Weapon shot, reload start and end |
-| `ShooterUI` | `UiVolume` | Hit confirmation and UI clicks |
+| `ShooterFeedback` | `FeedbackVolume` | Hit confirmation |
+| `ShooterCritical` | `CriticalVolume` | Reserved for the critical-state warning |
+
+The order in that table is also the mix order, quietest role first. Every group
+is parented to `ShooterMaster`, so one volume controls the whole game and the
+relative balance survives any master change.
 
 ## Behaviour already implemented
 
 - Ambient bed fades in over four seconds and the machinery loop over six, so the
   soundscape never slams on.
-- Footstep interval follows movement state: roughly 0.46 s walking, 0.31 s
-  sprinting and 0.62 s crouched.
+- Footstep timing is decided by `ReplicatedStorage.Shooter.Footstep`, a pure
+  module covered by the headless test suite. It resolves the movement state into
+  an interval, a volume, a pitch range and a sample name, so cadence can be
+  verified without ears.
+- Base intervals are roughly 0.46 s walking, 0.31 s sprinting and 0.62 s crouched,
+  then stretched or tightened by real walk speed. A leg-impaired character
+  therefore steps more slowly instead of sounding like a full-speed walk.
 - Footsteps only trigger when the character is grounded and actually moving, and
   the timer resets when either condition fails, so there is no footstep loop
-  while standing or airborne.
+  while standing or airborne. Crouching always wins over sprinting, so a
+  crouched character cannot produce a sprint cadence.
+- Landing after a real fall plays an impact whose volume and pitch scale with
+  fall speed; a small hop stays silent.
 - Metal, diamond-plate and corroded-metal floors use the dedicated metal sample
   when one is supplied, falling back to the normal footstep otherwise.
 - Each footstep randomises pitch slightly so repeated steps do not sound
   mechanical, and crouched steps play quieter.
 - The weapon shot fires from a shot counter, so it stays in sync with the actual
   shot rate rather than a separate timer.
+- One-shot sounds play from small voice pools (three for the weapon, two for
+  footsteps and hit confirmation), so rapid fire cannot cut a sample off
+  mid-transient or stack uncontrolled.
 - Reload start and end sounds fire on the reload state transition, not per frame.
+  A reload that is interrupted by death or respawn does not play a completion
+  sound on the new character.
 - Hit confirmation fires from a hit counter, once per hit.
-- Reload, shot and step state reset on respawn so no sample is left hanging.
+- On respawn every character-scoped voice is stopped, step timing resets, and the
+  ambience returns to its unducked level, so nothing carries across a death and
+  repeated respawns cannot accumulate loops.
+- The ambient bed ducks while the character is in a critical state so the warning
+  cue is not competing with room tone.
 - Door open and close sounds are configured for the server-side door system and
   are spatialised at the door panel.
 
@@ -74,6 +97,7 @@ consistent and adjustable in one place:
 | `FootstepSprint` | Sprinting step | empty | — | — | — | — |
 | `FootstepCrouch` | Quiet crouched step | empty | — | — | — | — |
 | `FootstepMetal` | Step on metal decking | empty | — | — | — | — |
+| `FootstepLand` | Landing impact after a fall | empty | — | — | — | — |
 | `WeaponShot` | Pulse carbine shot | empty | — | — | — | — |
 | `ReloadStart` | Energy cell release | empty | — | — | — | — |
 | `ReloadEnd` | Cell seated, weapon ready | empty | — | — | — | — |

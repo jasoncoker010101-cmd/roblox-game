@@ -62,6 +62,15 @@ local function canAct()
 end
 
 local function setAiming(enabled)
+    -- Aiming is a combat action. Ignore the request until the player has been
+    -- deployed so the lobby cannot change weapon FOV or presentation state.
+    if enabled and not canAct() then
+        enabled = false
+        if not aiming then
+            return
+        end
+    end
+
     if aiming == enabled then
         return
     end
@@ -204,6 +213,14 @@ local function buildTouchControls()
     touchGui.IgnoreGuiInset = true
     touchGui.DisplayOrder = 4
     touchGui.Parent = player:WaitForChild("PlayerGui")
+
+    -- Combat controls belong to the facility, not the lobby. Hiding the whole
+    -- layer keeps the lobby terminal readable on phones.
+    local function applyDeployedVisibility()
+        touchGui.Enabled = player:GetAttribute("Deployed") == true
+    end
+    applyDeployedVisibility()
+    player:GetAttributeChangedSignal("Deployed"):Connect(applyDeployedVisibility)
 
     local function makeButton(name, text, size, position, color)
         local button = Instance.new("TextButton")

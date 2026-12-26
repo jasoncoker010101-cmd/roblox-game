@@ -3,6 +3,17 @@
 -- All sound ids come from Config.Audio.SoundIds. An empty id means "no asset
 -- supplied yet" and the system stays silent instead of requesting a missing
 -- asset. Licensed sources and ids belong in docs/AUDIO.md.
+--
+-- Design rules this file enforces:
+--   * one sound group per role, all parented under a single master group, so
+--     the mix has a hierarchy instead of an accidental pile of volumes;
+--   * one-shot sounds come from small voice pools, so a fast fire rate or a
+--     sprint cannot cut its own sample off;
+--   * footsteps are decided by Footstep.lua from real movement state, so a
+--     standing, airborne, crouching or impaired character cannot produce the
+--     wrong cadence;
+--   * every character-scoped sound is reset when the character respawns, so
+--     nothing keeps playing across a death.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,15 +23,21 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
-local Config = require(ReplicatedStorage:WaitForChild("Shooter"):WaitForChild("Config"))
+local Shooter = ReplicatedStorage:WaitForChild("Shooter")
+local Config = require(Shooter:WaitForChild("Config"))
+local Footstep = require(Shooter:WaitForChild("Footstep"))
 local AUDIO = Config.Audio
+local TUNING = AUDIO.Footstep
 
 -- Sound groups ----------------------------------------------------------------
 
+-- Groups are reused if another script already created them, so a reload of the
+-- local player cannot stack duplicate groups in SoundService.
 local function ensureGroup(name, volume, parent)
     local existing = SoundService:FindFirstChild(name)
     if existing and existing:IsA("SoundGroup") then
         existing.Volume = volume
+        existing.Parent = parent or SoundService
         return existing
     end
 
@@ -31,48 +48,95 @@ local function ensureGroup(name, volume, parent)
     return group
 end
 
+-- The mix, quietest role to loudest: room tone sits under movement, movement
+-- sits under interface clicks, interface sits under combat feedback, and
+-- critical warnings sit on top of everything.
 local masterGroup = ensureGroup("ShooterMaster", AUDIO.MasterVolume, SoundService)
 local ambientGroup = ensureGroup("ShooterAmbient", AUDIO.AmbientVolume, masterGroup)
 local footstepGroup = ensureGroup("ShooterFootsteps", AUDIO.FootstepVolume, masterGroup)
-local weaponGroup = ensureGroup("ShooterWeapons", AUDIO.WeaponVolume, masterGroup)
 local uiGroup = ensureGroup("ShooterUI", AUDIO.UiVolume, masterGroup)
+local weaponGroup = ensureGroup("ShooterWeapons", AUDIO.WeaponVolume, masterGroup)
+local feedbackGroup = ensureGroup("ShooterFeedback", AUDIO.FeedbackVolume, masterGroup)
+local criticalGroup = ensureGroup("ShooterCritical", AUDIO.CriticalVolume, masterGroup)
 
 -- Helpers ---------------------------------------------------------------------
 
-local function createSound(name, soundId, group, looped)
-    if type(soundId) ~= "string" or soundId == "" then
+local function soundId(id)
+    if type(id) == "string" and id ~= "" then
+        return id
+    end
+    return nil
+end
+
+-- Creates a pool of voices for a one-shot sound. Nothing is created when the
+-- asset id is empty, so callers can pass the pool around unconditionally.
+local function createVoicePool(name, id, group, size)
+    local resolved = soundId(id)
+    if not resolved then
+        return nil
+    end
+
+    local pool = { voices = {}, index = 0 }
+    for voiceIndex = 1, math.max(size or 2, 1) do
+        local voice = Instance.new("Sound")
+        voice.Name = string.format("%s_%d", name, voiceIndex)
+        voice.SoundId = resolved
+        voice.SoundGroup = group
+        voice.Looped = false
+        voice.Volume = 1
+        voice.Parent = SoundService
+        table.insert(pool.voices, voice)
+    end
+    return pool
+end
+
+local function playVoice(pool, volume, pitch)
+    if not pool then
+        return
+    end
+
+    pool.index = pool.index % #pool.voices + 1
+    local voice = pool.voices[pool.index]
+    if not voice then
+        return
+    end
+
+    voice.Volume = math.clamp(volume or 1, 0, 2)
+    voice.PlaybackSpeed = math.clamp(pitch or 1, 0.4, 3)
+    voice:Play()
+end
+
+local function stopVoices(pool)
+    if not pool then
+        return
+    end
+    for _, voice in ipairs(pool.voices) do
+        voice:Stop()
+    end
+end
+
+local function createLoop(name, id, group)
+    local resolved = soundId(id)
+    if not resolved then
         return nil
     end
 
     local sound = Instance.new("Sound")
     sound.Name = name
-    sound.SoundId = soundId
+    sound.SoundId = resolved
     sound.SoundGroup = group
-    sound.Looped = looped == true
+    sound.Looped = true
     sound.Volume = 1
     sound.Parent = SoundService
     return sound
 end
 
-local function playSound(sound, volumeScale, speed)
-    if not sound or sound.SoundId == "" then
-        return
-    end
-
-    if volumeScale then
-        sound.Volume = volumeScale
-    end
-    if speed then
-        sound.PlaybackSpeed = speed
-    end
-
-    sound:Play()
-end
-
 -- Ambience --------------------------------------------------------------------
 
-local ambientLoop = createSound("FacilityAmbient", AUDIO.SoundIds.AmbientLoop, ambientGroup, true)
-local machineryLoop = createSound("FacilityMachinery", AUDIO.SoundIds.MachineryLoop, ambientGroup, true)
+local ambientLoop = createLoop("FacilityAmbient", AUDIO.SoundIds.AmbientLoop, ambientGroup)
+local machineryLoop = createLoop("FacilityMachinery", AUDIO.SoundIds.MachineryLoop, ambientGroup)
+
+local ambientBaseVolume = 1
 
 local function fadeIn(sound, targetVolume, seconds)
     if not sound then
@@ -88,22 +152,38 @@ local function fadeIn(sound, targetVolume, seconds)
     ):Play()
 end
 
-fadeIn(ambientLoop, 1, 4)
+fadeIn(ambientLoop, ambientBaseVolume, 4)
 fadeIn(machineryLoop, 0.55, 6)
+
+-- The bleedout warning is the most important sound in the mix, so the room tone
+-- steps back while it is active instead of masking it.
+local duckTween = nil
+local function setAmbientDucked(ducked)
+    if not ambientLoop then
+        return
+    end
+
+    local target = if ducked then ambientBaseVolume * AUDIO.AmbientCriticalDuck else ambientBaseVolume
+    if duckTween then
+        duckTween:Cancel()
+    end
+
+    duckTween = TweenService:Create(
+        ambientLoop,
+        TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+        { Volume = target }
+    )
+    duckTween:Play()
+end
 
 -- Footsteps -------------------------------------------------------------------
 
 local footsteps = {
-    walk = createSound("FootstepWalk", AUDIO.SoundIds.FootstepWalk, footstepGroup, false),
-    sprint = createSound("FootstepSprint", AUDIO.SoundIds.FootstepSprint, footstepGroup, false),
-    crouch = createSound("FootstepCrouch", AUDIO.SoundIds.FootstepCrouch, footstepGroup, false),
-    metal = createSound("FootstepMetal", AUDIO.SoundIds.FootstepMetal, footstepGroup, false),
-}
-
-local STEP_INTERVAL = {
-    walk = 0.46,
-    sprint = 0.31,
-    crouch = 0.62,
+    walk = createVoicePool("FootstepWalk", AUDIO.SoundIds.FootstepWalk, footstepGroup, 2),
+    sprint = createVoicePool("FootstepSprint", AUDIO.SoundIds.FootstepSprint, footstepGroup, 2),
+    crouch = createVoicePool("FootstepCrouch", AUDIO.SoundIds.FootstepCrouch, footstepGroup, 2),
+    metal = createVoicePool("FootstepMetal", AUDIO.SoundIds.FootstepMetal, footstepGroup, 2),
+    land = createVoicePool("FootstepLand", AUDIO.SoundIds.FootstepLand, footstepGroup, 1),
 }
 
 local METAL_MATERIALS = {
@@ -112,78 +192,119 @@ local METAL_MATERIALS = {
     [Enum.Material.CorrodedMetal] = true,
 }
 
-local stepAccumulator = 0
 local randomStream = Random.new(os.clock())
+local stepAccumulator = 0
+local wasGrounded = true
+local fallSpeed = 0
 
-local function playFootstep(humanoid)
-    local sprinting = humanoid:GetAttribute("IsSprinting") == true
-    local crouching = humanoid:GetAttribute("IsCrouching") == true
+local function stepSampleFor(name)
+    local order = if name == "metal"
+        then { footsteps.metal, footsteps.walk, footsteps.sprint }
+        else { footsteps[name], footsteps.walk }
 
-    local sound
-    if crouching then
-        sound = footsteps.crouch or footsteps.walk
-    elseif sprinting then
-        sound = footsteps.sprint or footsteps.walk
-    else
-        sound = footsteps.walk
+    for _, pool in ipairs(order) do
+        if pool then
+            return pool
+        end
     end
+    return nil
+end
 
-    -- Metal floors get their own sample when one is supplied.
-    if METAL_MATERIALS[humanoid.FloorMaterial] and footsteps.metal then
-        sound = footsteps.metal
-    end
-
-    if not sound then
+local function playFootstep(decision)
+    local pool = stepSampleFor(decision.sample)
+    if not pool then
         return
     end
 
-    sound.PlaybackSpeed = randomStream:NextNumber(0.94, 1.06)
-    sound.Volume = if crouching then 0.55 else 1
-    sound:Play()
+    local pitch = randomStream:NextNumber(decision.pitchMin, decision.pitchMax)
+    playVoice(pool, decision.volume, pitch)
+end
+
+local function playLanding()
+    local impact = Footstep.resolveLanding(fallSpeed, TUNING)
+    fallSpeed = 0
+    if not impact then
+        return
+    end
+
+    -- Fall back to the walk sample when no dedicated landing asset is supplied;
+    -- a lower, slightly heavier playback still reads as an impact.
+    local pool = footsteps.land or footsteps.walk
+    if not pool then
+        return
+    end
+
+    playVoice(pool, impact.volume, impact.pitch)
 end
 
 RunService.Heartbeat:Connect(function(deltaTime)
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-    if not humanoid or humanoid.Health <= 0 then
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not humanoid or humanoid.Health <= 0 or not root then
         stepAccumulator = 0
+        wasGrounded = true
+        fallSpeed = 0
         return
     end
 
-    local moving = humanoid.MoveDirection.Magnitude > 0.05
     local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
-    if not moving or not grounded then
+    local verticalSpeed = -root.AssemblyLinearVelocity.Y
+
+    if not grounded then
+        if verticalSpeed > 0 then
+            fallSpeed = math.max(fallSpeed, verticalSpeed)
+        end
+        wasGrounded = false
         stepAccumulator = 0
         return
     end
 
-    local interval
-    if humanoid:GetAttribute("IsCrouching") == true then
-        interval = STEP_INTERVAL.crouch
-    elseif humanoid:GetAttribute("IsSprinting") == true then
-        interval = STEP_INTERVAL.sprint
-    else
-        interval = STEP_INTERVAL.walk
+    if not wasGrounded then
+        wasGrounded = true
+        playLanding()
+    end
+
+    local decision = Footstep.resolve({
+        moving = humanoid.MoveDirection.Magnitude > 0.05,
+        grounded = true,
+        sprinting = humanoid:GetAttribute("IsSprinting") == true,
+        crouching = humanoid:GetAttribute("IsCrouching") == true,
+        speed = humanoid.WalkSpeed,
+        metal = METAL_MATERIALS[humanoid.FloorMaterial] == true,
+    }, TUNING)
+
+    if not decision.shouldStep then
+        -- Never bank time while standing still: the first step after moving
+        -- should land a full interval later, not immediately.
+        stepAccumulator = 0
+        return
     end
 
     stepAccumulator += deltaTime
-    if stepAccumulator >= interval then
-        stepAccumulator = 0
-        playFootstep(humanoid)
+    if stepAccumulator >= decision.interval then
+        stepAccumulator -= decision.interval
+        -- Guard against a frame that spans more than one interval so a stall
+        -- cannot fire a burst of footsteps at once.
+        if stepAccumulator >= decision.interval then
+            stepAccumulator = 0
+        end
+        playFootstep(decision)
     end
 end)
 
 -- Weapon and interaction feedback ---------------------------------------------
 
-local shotSound = createSound("WeaponShot", AUDIO.SoundIds.WeaponShot, weaponGroup, false)
-local reloadStartSound = createSound("ReloadStart", AUDIO.SoundIds.ReloadStart, weaponGroup, false)
-local reloadEndSound = createSound("ReloadEnd", AUDIO.SoundIds.ReloadEnd, weaponGroup, false)
-local hitConfirmSound = createSound("HitConfirm", AUDIO.SoundIds.HitConfirm, uiGroup, false)
-local uiClickSound = createSound("UiClick", AUDIO.SoundIds.UiClick, uiGroup, false)
+local shotPool = createVoicePool("WeaponShot", AUDIO.SoundIds.WeaponShot, weaponGroup, 3)
+local reloadStartPool = createVoicePool("ReloadStart", AUDIO.SoundIds.ReloadStart, weaponGroup, 1)
+local reloadEndPool = createVoicePool("ReloadEnd", AUDIO.SoundIds.ReloadEnd, weaponGroup, 1)
+local hitConfirmPool = createVoicePool("HitConfirm", AUDIO.SoundIds.HitConfirm, feedbackGroup, 2)
+local uiClickPool = createVoicePool("UiClick", AUDIO.SoundIds.UiClick, uiGroup, 2)
 
 local lastShotTick = player:GetAttribute("ShotTick") or 0
 local lastHitTick = player:GetAttribute("HitTick") or 0
 local lastReloading = player:GetAttribute("Reloading") == true
+local reloadCharacter = player.Character
 
 player:GetAttributeChangedSignal("ShotTick"):Connect(function()
     local tick = player:GetAttribute("ShotTick")
@@ -192,10 +313,13 @@ player:GetAttributeChangedSignal("ShotTick"):Connect(function()
     end
 
     lastShotTick = tick
-    if shotSound then
-        shotSound.PlaybackSpeed = randomStream:NextNumber(0.97, 1.03)
-        shotSound:Play()
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not humanoid or humanoid.Health <= 0 then
+        return
     end
+
+    playVoice(shotPool, 1, randomStream:NextNumber(0.97, 1.03))
 end)
 
 player:GetAttributeChangedSignal("Reloading"):Connect(function()
@@ -205,10 +329,19 @@ player:GetAttributeChangedSignal("Reloading"):Connect(function()
     end
 
     lastReloading = reloading
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local alive = humanoid ~= nil and humanoid.Health > 0
+
     if reloading then
-        playSound(reloadStartSound)
-    else
-        playSound(reloadEndSound)
+        -- Remember whose reload this is, so a respawn in the middle of one does
+        -- not play a completion sound on the new character.
+        reloadCharacter = character
+        if alive then
+            playVoice(reloadStartPool, 1, 1)
+        end
+    elseif alive and character == reloadCharacter then
+        playVoice(reloadEndPool, 1, 1)
     end
 end)
 
@@ -219,7 +352,7 @@ player:GetAttributeChangedSignal("HitTick"):Connect(function()
     end
 
     lastHitTick = tick
-    playSound(hitConfirmSound)
+    playVoice(hitConfirmPool, 1, 1)
 end)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -228,13 +361,51 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
     end
 
     if input.KeyCode == Enum.KeyCode.R or input.KeyCode == Enum.KeyCode.G then
-        playSound(uiClickSound)
+        playVoice(uiClickPool, 1, 1)
     end
 end)
 
--- Player respawn should not leave a reload sample hanging.
-player.CharacterAdded:Connect(function()
-    lastReloading = false
-    lastShotTick = 0
+-- Character lifecycle ---------------------------------------------------------
+
+local watchedCharacter = nil
+local criticalConnection = nil
+
+local function clearCharacterAudio()
     stepAccumulator = 0
-end)
+    fallSpeed = 0
+    wasGrounded = true
+    lastReloading = player:GetAttribute("Reloading") == true
+    reloadCharacter = player.Character
+
+    stopVoices(shotPool)
+    stopVoices(reloadStartPool)
+    stopVoices(reloadEndPool)
+    for _, pool in pairs(footsteps) do
+        stopVoices(pool)
+    end
+    setAmbientDucked(false)
+
+    if criticalConnection then
+        criticalConnection:Disconnect()
+        criticalConnection = nil
+    end
+end
+
+local function bindCharacter(character)
+    if character == watchedCharacter then
+        return
+    end
+
+    watchedCharacter = character
+    clearCharacterAudio()
+
+    criticalConnection = character:GetAttributeChangedSignal("Critical"):Connect(function()
+        setAmbientDucked(character:GetAttribute("Critical") == true)
+    end)
+    setAmbientDucked(character:GetAttribute("Critical") == true)
+end
+
+player.CharacterAdded:Connect(bindCharacter)
+if player.Character then
+    bindCharacter(player.Character)
+end

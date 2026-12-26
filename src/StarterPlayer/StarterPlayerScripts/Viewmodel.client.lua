@@ -331,6 +331,7 @@ task.spawn(connectShotFx)
 
 local currentStance = HIP_OFFSET
 local animationClock = 0
+local idleClock = 0
 local bobStrength = 0
 local recoilAmount = 0
 local reloading = false
@@ -438,7 +439,30 @@ end
 
 local function poseHand(entry, layout, handWorld, weaponCFrame)
     local wrist = layout.wrist or handWorld
-    entry.Part.CFrame = CFrame.new(wrist) * weaponCFrame.Rotation
+
+    -- The hand continues the forearm rather than inheriting the weapon's
+    -- rotation outright. Snapping the hand to the gun made the wrist read as a
+    -- broken joint whenever the weapon angled away from the arm, so the hand
+    -- now keeps the forearm as its up axis and only takes its facing from the
+    -- weapon. This keeps the wrist continuous during aim, sprint and reload.
+    local handCFrame = nil
+    if layout.elbow then
+        local forearm = wrist - layout.elbow
+        if forearm.Magnitude > 1e-4 then
+            local up = forearm.Unit
+            local forward = weaponCFrame.LookVector
+            local projected = forward - up * forward:Dot(up)
+            if projected.Magnitude < 1e-3 then
+                local fallback = weaponCFrame.UpVector
+                projected = fallback - up * fallback:Dot(up)
+            end
+            if projected.Magnitude > 1e-3 then
+                handCFrame = CFrame.lookAt(wrist, wrist + projected.Unit, up)
+            end
+        end
+    end
+
+    entry.Part.CFrame = handCFrame or (CFrame.new(wrist) * weaponCFrame.Rotation)
     if entry.IsBlock then
         entry.Part.Size = entry.BaseSize
     end
@@ -543,7 +567,19 @@ local function updateViewmodel(deltaTime)
     local recoilWeight = math.clamp(recoilAmount / Config.Weapon.RecoilMax, 0, 1)
 
     animationClock += deltaTime * (if sprinting then 11 else 7.5)
-    local targetBobStrength = if moving then moveAmount * (if sprinting then Config.Viewmodel.SprintSwayScale else 1) else 0
+    idleClock += deltaTime
+
+    -- Movement sway follows the stance: sprinting exaggerates it, crouching
+    -- settles it, aiming suppresses it. The weapon should never bob as hard in a
+    -- stable firing stance as it does while running.
+    local stanceSwayScale = 1
+    if sprinting then
+        stanceSwayScale = Config.Viewmodel.SprintSwayScale
+    elseif crouching then
+        stanceSwayScale = Config.Viewmodel.CrouchSwayScale
+    end
+
+    local targetBobStrength = if moving then moveAmount * stanceSwayScale else 0
     if aiming then
         targetBobStrength *= Config.Viewmodel.AimSwayScale
     end
@@ -551,7 +587,8 @@ local function updateViewmodel(deltaTime)
 
     local swayX = math.sin(animationClock) * Config.Viewmodel.BobHorizontal * bobStrength
     local swayY = math.abs(math.cos(animationClock * 2)) * Config.Viewmodel.BobVertical * bobStrength
-    local idleSway = math.sin(os.clock() * 1.15) * Config.Viewmodel.IdleSway
+    local idleSwayScale = if aiming then Config.Viewmodel.AimIdleSwayScale else 1
+    local idleSway = math.sin(idleClock * 1.15) * Config.Viewmodel.IdleSway * idleSwayScale
     local movementOffset = CFrame.new(swayX, swayY + idleSway, 0)
         * CFrame.Angles(math.rad(-swayY * 22), math.rad(swayX * 12), math.rad(-swayX * 26))
 
@@ -661,4 +698,5 @@ player.CharacterAdded:Connect(function()
     lastShotTick = 0
     bobStrength = 0
     animationClock = 0
+    idleClock = 0
 end)

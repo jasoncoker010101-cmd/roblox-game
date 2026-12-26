@@ -24,7 +24,7 @@ require it because it contains no Roblox datatypes.
 
 ### Pure modules
 
-Four modules contain no Instances or engine state, which makes them testable
+Six modules contain no Instances or engine state, which makes them testable
 outside Studio and keeps the runtime scripts small:
 
 - `Spring.lua` — damped spring integrator with clamped substeps, used for camera
@@ -44,6 +44,11 @@ outside Studio and keeps the runtime scripts small:
   lower arm lengths and a pole hint, it returns the elbow position. It clamps
   unreachable targets instead of stretching and returns nil for degenerate
   input.
+- `Footstep.lua` — pure footstep cadence and dynamics resolver. Given movement
+  state, speed and groundedness it returns the step interval, volume, pitch
+  range and sample name, or nothing when the character should be silent. It also
+  resolves landing impacts from fall speed. Keeping this out of the audio script
+  means cadence rules are covered by the headless tests instead of needing ears.
 
 ### Server
 
@@ -63,7 +68,7 @@ outside Studio and keeps the runtime scripts small:
 
 ### Client
 
-Five LocalScripts, each with one job. They never require each other and never
+Six LocalScripts, each with one job. They never require each other and never
 share module state; they communicate through attributes on the local Player and
 on the character, so load order does not matter and there is no require-cache
 ordering assumption.
@@ -74,15 +79,23 @@ ordering assumption.
 - `Movement.client.lua` — asks `CharacterState` for the current movement
   solution, applies walk speed and camera FOV, runs the spring-damped crouch
   drop, applies clamped head bob, publishes `IsSprinting` / `IsCrouching`, and
-  resets everything on respawn.
+  resets everything on respawn. It also owns camera mode: classic third person
+  while in the lobby, locked first person once the server replicates `Deployed`,
+  so the presentation cannot activate early.
 - `Viewmodel.client.lua` — builds the weapon, clones the player's avatar arms,
   poses them with `TwoBone`, blends stance offsets, drives recoil and reload
   choreography, and draws tracers and muzzle flashes from the shot effect
   remote.
 - `HUD.client.lua` — builds the interface, scales it to the viewport, and
   refreshes readouts from attributes at a capped rate.
-- `Audio.client.lua` — sound groups, ambient bed, footstep timing by movement
-  state and floor material, and weapon/UI feedback driven by attribute changes.
+- `Audio.client.lua` — the sound group hierarchy, ambient bed and machinery loop,
+  footstep and landing playback resolved through `Footstep`, pooled one-shots for
+  the weapon and feedback cues, and ambience ducking on the critical state. All of
+  it is driven by attribute changes rather than polling.
+- `Lobby.client.lua` — the operations terminal, its responsive layout, the
+  deployment request and the teardown that follows a confirmed deployment. It
+  reads deployment state from the server and never decides that deployment
+  succeeded on its own.
 
 ## Client/server contract
 
@@ -119,7 +132,7 @@ Replicated state lives on the character, set by the server: `Critical`,
 
 ## Deliberate decisions
 
-- Attributes instead of a shared client module keep the five client scripts
+- Attributes instead of a shared client module keep the six client scripts
   independent: no load-order coupling and no duplicated event connections.
 - The server never sets `Humanoid.WalkSpeed` for leg impairment. The client
   movement controller owns speed, so applying it in both places would cause a
