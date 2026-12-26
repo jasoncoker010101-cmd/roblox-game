@@ -487,14 +487,11 @@ RunService:BindToRenderStep("ShooterViewmodel", Enum.RenderPriority.Camera.Value
     local targetOffset = if aiming then aimOffset elseif sprinting then sprintOffset else hipOffset
     local targetCFrame = currentCamera.CFrame * targetOffset
 
-    -- Smooth only the viewmodel. Never write to Camera.CFrame here:
-    -- Roblox's camera controller owns the camera and applying recoil to it caused jitter.
-    local alpha = 1 - math.exp(-18 * deltaTime)
-    if currentWeaponCFrame then
-        currentWeaponCFrame = currentWeaponCFrame:Lerp(targetCFrame, alpha)
-    else
-        currentWeaponCFrame = targetCFrame
-    end
+    -- Keep the weapon locked directly to the camera. Smoothing its world CFrame
+    -- makes it lag behind the camera while walking, so it appears to slide forward
+    -- when backing up and clip into the player when moving forward.
+    -- Recoil is smoothed separately below and does not move the camera.
+    currentWeaponCFrame = targetCFrame
 
     recoilAmount = math.max(0, recoilAmount - deltaTime * 11)
     local recoilOffset = CFrame.new(0, -recoilAmount * 0.006, recoilAmount * 0.018)
