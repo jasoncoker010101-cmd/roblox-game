@@ -10,6 +10,13 @@ scripts.
 
 ## Features
 
+### Loading and lobby
+- ReplicatedFirst loading screen with a progress indicator and bounded asset preloading
+- Modern operations-center lobby with architectural panels, console banks and restrained accent lighting
+- Lobby deployment interface with a facility status panel and server-confirmed Enter Training action
+- Players begin in the lobby; deployment moves them to the training facility and sets the facility as their respawn point
+- Lobby movement and first-person presentation remain disabled until deployment is confirmed
+
 ### Movement and camera
 - Locked first-person camera with Roblox's default character controller
 - Hold Shift to sprint, hold Left Ctrl or C to crouch, Space to jump
@@ -94,7 +101,7 @@ scripts.
 2. Clone this repository.
 3. Run `rojo serve default.project.json` from the project folder.
 4. In Roblox Studio, connect the Rojo plugin to the local server.
-5. Press Play to test.
+5. Press Play to test. Players should first see the loading screen, then spawn in the operations lobby. Select **ENTER TRAINING** to move to Sector A.
 
 ## Project layout
 
@@ -107,7 +114,7 @@ scripts.
 | `src/ReplicatedStorage/Shooter/Validation.lua` | Pure server-side input validation helpers |
 | `src/ReplicatedStorage/Shooter/TwoBone.lua` | Pure two-bone IK solver used by the viewmodel |
 | `src/ServerScriptService/Bootstrap.server.lua` | Remotes, authoritative shooting, ammo, injury and respawn |
-| `src/ServerScriptService/ModernTrainingFacility.server.lua` | Builds the facility, lighting and signage |
+| `src/ReplicatedFirst/Loading.client.lua` | Preloads content and displays the join loading screen |\n| `src/ServerScriptService/Lobby.server.lua` | Builds the operations lobby and validates deployment |\n| `src/StarterPlayer/StarterPlayerScripts/Lobby.client.lua` | Lobby interface and deployment request |\n| `src/ServerScriptService/ModernTrainingFacility.server.lua` | Builds the facility, lighting and signage |
 | `src/ServerScriptService/Interactables.server.lua` | Wires security door prompts and animation |
 | `src/StarterPlayer/StarterPlayerScripts/Client.client.lua` | Input, firing intent, ammo mirror, touch controls |
 | `src/StarterPlayer/StarterPlayerScripts/Movement.client.lua` | Movement speeds, FOV, camera bob and crouch drop |
