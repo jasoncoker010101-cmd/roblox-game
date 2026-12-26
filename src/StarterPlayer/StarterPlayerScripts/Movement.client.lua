@@ -15,9 +15,19 @@ local Config = require(Shooter:WaitForChild("Config"))
 local CharacterState = require(Shooter:WaitForChild("CharacterState"))
 local Spring = require(Shooter:WaitForChild("Spring"))
 
-player.CameraMode = Enum.CameraMode.LockFirstPerson
-player.CameraMinZoomDistance = 0.5
-player.CameraMaxZoomDistance = 0.5
+local function updateCameraMode()
+    if player:GetAttribute("Deployed") == true then
+        player.CameraMode = Enum.CameraMode.LockFirstPerson
+        player.CameraMinZoomDistance = 0.5
+        player.CameraMaxZoomDistance = 0.5
+    else
+        player.CameraMode = Enum.CameraMode.Classic
+        player.CameraMinZoomDistance = 8
+        player.CameraMaxZoomDistance = 16
+    end
+end
+
+updateCameraMode()
 
 local character
 local humanoid
@@ -60,7 +70,7 @@ local function bindCharacter(newCharacter)
 
     player:SetAttribute("IsAiming", false)
     humanoid.CameraOffset = Vector3.zero
-    humanoid.WalkSpeed = Config.Movement.WalkSpeed
+    humanoid.WalkSpeed = if player:GetAttribute("Deployed") == true then Config.Movement.WalkSpeed else 0
     humanoid:SetAttribute("IsCrouching", false)
     humanoid:SetAttribute("IsSprinting", false)
 
@@ -71,7 +81,7 @@ local function bindCharacter(newCharacter)
         currentCamera.FieldOfView = Config.Camera.BaseFov
     end
 
-    player.CameraMode = Enum.CameraMode.LockFirstPerson
+    updateCameraMode()
 
     humanoid.Died:Connect(function()
         sprintHeld = false
@@ -188,6 +198,15 @@ local function applyMovement(deltaTime)
         return
     end
 
+    if player:GetAttribute("Deployed") ~= true then
+        currentHumanoid.WalkSpeed = 0
+        currentHumanoid.CameraOffset = Vector3.zero
+        if player.CameraMode ~= Enum.CameraMode.Classic then
+            updateCameraMode()
+        end
+        return
+    end
+
     local moveDirection = currentHumanoid.MoveDirection
     local moveMagnitude = math.min(moveDirection.Magnitude, 1)
     local grounded = currentHumanoid.FloorMaterial ~= Enum.Material.Air
@@ -254,6 +273,15 @@ local function applyMovement(deltaTime)
 end
 
 RunService.RenderStepped:Connect(applyMovement)
+
+player:GetAttributeChangedSignal("Deployed"):Connect(function()
+    updateCameraMode()
+    resetCameraState()
+    if humanoid then
+        humanoid.WalkSpeed = if player:GetAttribute("Deployed") == true then Config.Movement.WalkSpeed else 0
+        humanoid.CameraOffset = Vector3.zero
+    end
+end)
 
 player.CharacterAdded:Connect(bindCharacter)
 
