@@ -13,6 +13,7 @@ local SPRINT_SPEED = 23
 local CROUCH_SPEED = 8
 local BASE_FOV = 70
 local SPRINT_FOV = 78
+local AIM_FOV = 55
 local CAMERA_SMOOTHING = 12
 local STAND_CAMERA_OFFSET = Vector3.zero
 local CROUCH_CAMERA_OFFSET = Vector3.new(0, -1.15, 0)
@@ -27,7 +28,7 @@ local sprintHeld = false
 local crouchHeld = false
 local fovTween
 local currentCameraOffset = STAND_CAMERA_OFFSET
-local lastSprintState = nil
+local lastFovTarget = nil
 
 local function setCameraFov(target)
     local camera = workspace.CurrentCamera
@@ -54,7 +55,8 @@ local function updateMovementState()
 
     local moving = humanoid.MoveDirection.Magnitude > 0.05
     local isCrouching = crouchHeld
-    local isSprinting = sprintHeld and moving and not isCrouching
+    local isAiming = player:GetAttribute("IsAiming") == true
+    local isSprinting = sprintHeld and moving and not isCrouching and not isAiming
 
     local targetSpeed = if isCrouching then CROUCH_SPEED elseif isSprinting then SPRINT_SPEED else WALK_SPEED
     if humanoid.WalkSpeed ~= targetSpeed then
@@ -68,9 +70,10 @@ local function updateMovementState()
         humanoid:SetAttribute("IsSprinting", isSprinting)
     end
 
-    if lastSprintState ~= isSprinting then
-        lastSprintState = isSprinting
-        setCameraFov(if isSprinting then SPRINT_FOV else BASE_FOV)
+    local targetFov = if isAiming then AIM_FOV elseif isSprinting then SPRINT_FOV else BASE_FOV
+    if lastFovTarget ~= targetFov then
+        lastFovTarget = targetFov
+        setCameraFov(targetFov)
     end
 end
 
@@ -81,7 +84,8 @@ local function bindCharacter(newCharacter)
     sprintHeld = false
     crouchHeld = false
     currentCameraOffset = STAND_CAMERA_OFFSET
-    lastSprintState = nil
+    lastFovTarget = nil
+    player:SetAttribute("IsAiming", false)
 
     humanoid.WalkSpeed = WALK_SPEED
     humanoid.CameraOffset = STAND_CAMERA_OFFSET
@@ -101,6 +105,7 @@ local function bindCharacter(newCharacter)
     humanoid.Died:Connect(function()
         sprintHeld = false
         crouchHeld = false
+        player:SetAttribute("IsAiming", false)
         setCameraFov(BASE_FOV)
     end)
 end
@@ -132,6 +137,7 @@ end)
 UserInputService.WindowFocusReleased:Connect(function()
     sprintHeld = false
     crouchHeld = false
+    player:SetAttribute("IsAiming", false)
     updateMovementState()
 end)
 
@@ -145,7 +151,6 @@ RunService.RenderStepped:Connect(function(deltaTime)
     currentCameraOffset = currentCameraOffset:Lerp(targetOffset, alpha)
     humanoid.CameraOffset = currentCameraOffset
 
-    -- Keep the first-person lock if another local script changes camera mode.
     if player.CameraMode ~= Enum.CameraMode.LockFirstPerson then
         player.CameraMode = Enum.CameraMode.LockFirstPerson
     end
