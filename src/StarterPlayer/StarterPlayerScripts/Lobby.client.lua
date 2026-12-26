@@ -258,6 +258,47 @@ hint.TextColor3 = Color3.fromRGB(111, 137, 148)
 hint.TextSize = 8
 hint.Parent = card
 
+-- Reflow the two-column terminal into a stacked layout on narrow screens.
+local camera = workspace.CurrentCamera
+local function applyLayout()
+    local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+    if viewport.X < 720 then
+        content.Size = UDim2.new(0.9, 0, 0.78, 0)
+        maxWidth.MinSize = Vector2.new(260, 280)
+        left.Size = UDim2.new(1, 0, 0.39, 0)
+        card.AnchorPoint = Vector2.new(0.5, 0)
+        card.Position = UDim2.new(0.5, 0, 0.43, 0)
+        card.Size = UDim2.new(1, 0, 0.55, 0)
+        headline.TextSize = math.clamp(math.floor(viewport.X * 0.075), 24, 32)
+        description.TextSize = 12
+        brand.TextSize = 12
+        topRight.TextSize = 8
+    else
+        content.Size = UDim2.new(0.84, 0, 0.72, 0)
+        maxWidth.MinSize = Vector2.new(300, 360)
+        left.Size = UDim2.new(0.56, -18, 1, 0)
+        card.AnchorPoint = Vector2.new(1, 0.5)
+        card.Position = UDim2.new(1, 0, 0.5, 0)
+        card.Size = UDim2.new(0.39, 0, 0.78, 0)
+        headline.TextSize = 39
+        description.TextSize = 14
+        brand.TextSize = 15
+        topRight.TextSize = 10
+    end
+end
+
+applyLayout()
+if camera then
+    camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyLayout)
+end
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+    camera = workspace.CurrentCamera
+    if camera then
+        camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyLayout)
+        applyLayout()
+    end
+end)
+
 local pending = false
 local function setPending(value, message)
     pending = value
