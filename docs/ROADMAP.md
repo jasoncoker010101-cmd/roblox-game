@@ -20,8 +20,11 @@
 - [x] Reload input and server-managed reload timing
 - [ ] Studio playtest for firing, ammo, reload and respawning
 - [ ] Add test dummy and controlled test area
-- [ ] Tune viewmodel placement, recoil and firing feedback
-- [ ] Replace placeholder geometry with final weapon art
+- [x] Tune camera-locked viewmodel placement and layered recoil feedback
+- [x] Add detailed pulse-carbine geometry and first-person movement/aim presentation
+- [x] Add timed reload phases and support-hand reach animation
+- [ ] Studio playtest firing, reload timing, hand alignment and respawning
+- [ ] Replace procedural geometry with a custom authored weapon asset
 
 ## Milestone 3 — Injury and team systems
 - [x] Abstract hit-zone injury states (initial prototype)
