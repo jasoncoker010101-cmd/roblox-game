@@ -3,6 +3,8 @@ local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -11,6 +13,7 @@ local treatRemote = remotes:WaitForChild("Treat")
 local stateRemote = remotes:WaitForChild("State")
 local reloadRemote = remotes:WaitForChild("Reload")
 local weaponStateRemote = remotes:WaitForChild("WeaponState")
+local shotFxRemote = remotes:WaitForChild("ShotFX")
 local Config = require(ReplicatedStorage:WaitForChild("Shooter"):WaitForChild("Config"))
 
 player.CameraMode = Enum.CameraMode.LockFirstPerson
@@ -84,7 +87,7 @@ local critical = false
 local bleedoutEnd = 0
 local armImpaired = false
 local legImpaired = false
-local recoilKick = 0
+local recoilAmount = 0
 
 local function updateAmmoHud()
     ammoLabel.Text = string.format("%02d  /  %03d", magazine, reserve)
@@ -116,7 +119,7 @@ local function fireOnce()
     end
 
     shootRemote:FireServer(camera.CFrame.Position, camera.CFrame.LookVector)
-    recoilKick = math.min(recoilKick + 0.55, 2.8)
+    recoilAmount = math.min(recoilAmount + 1.8, 3.4)
 end
 
 local function beginFiring()
@@ -235,18 +238,23 @@ task.spawn(function()
     end
 end)
 
--- Local-only placeholder viewmodel. Server-side raycasts still decide hits and damage.
+-- Local-only first-person model. All visible shots are cosmetic;
+-- the server raycast remains responsible for deciding hits.
 local viewModel = Instance.new("Model")
-viewModel.Name = "LocalTrainingWeapon"
+viewModel.Name = "LocalPulseCarbine"
 
 local viewParts = {}
+local armParts = {}
+local currentWeaponCFrame = nil
+local muzzleWorldPosition = nil
 
-local function addViewPart(name, size, color, localOffset)
+local function addViewPart(name, size, color, localOffset, material, shape)
     local part = Instance.new("Part")
     part.Name = name
     part.Size = size
     part.Color = color
-    part.Material = Enum.Material.SmoothPlastic
+    part.Material = material or Enum.Material.SmoothPlastic
+    part.Shape = shape or Enum.PartType.Block
     part.Anchored = true
     part.CanCollide = false
     part.CanTouch = false
@@ -260,53 +268,238 @@ local function addViewPart(name, size, color, localOffset)
     })
 end
 
-local dark = Color3.fromRGB(38, 43, 50)
-local darker = Color3.fromRGB(25, 29, 35)
-local accent = Color3.fromRGB(78, 103, 125)
+local charcoal = Color3.fromRGB(32, 39, 48)
+local darkMetal = Color3.fromRGB(19, 24, 31)
+local steel = Color3.fromRGB(78, 91, 105)
+local cyan = Color3.fromRGB(62, 220, 235)
+local amber = Color3.fromRGB(255, 177, 74)
 
-addViewPart("Receiver", Vector3.new(0.34, 0.27, 0.78), dark, CFrame.new(0, 0, 0))
-addViewPart("RearSection", Vector3.new(0.30, 0.22, 0.34), darker, CFrame.new(0, 0, 0.52))
-addViewPart("FrontSection", Vector3.new(0.16, 0.16, 0.62), darker, CFrame.new(0, 0.015, -0.66))
-addViewPart("TopRail", Vector3.new(0.24, 0.07, 0.40), accent, CFrame.new(0, 0.17, -0.08))
-addViewPart("Sight", Vector3.new(0.18, 0.14, 0.18), dark, CFrame.new(0, 0.27, -0.08))
-addViewPart("Grip", Vector3.new(0.18, 0.32, 0.20), darker, CFrame.new(0, -0.27, 0.12) * CFrame.Angles(math.rad(-8), 0, 0))
-addViewPart("Magazine", Vector3.new(0.22, 0.30, 0.24), dark, CFrame.new(0, -0.27, -0.16))
+-- A fictional compact pulse carbine, built from clean, joined-looking shapes.
+addViewPart("MainReceiver", Vector3.new(0.36, 0.27, 0.78), charcoal, CFrame.new(0, 0, 0))
+addViewPart("UpperHousing", Vector3.new(0.30, 0.11, 0.64), steel, CFrame.new(0, 0.18, -0.04))
+addViewPart("FrontShroud", Vector3.new(0.29, 0.21, 0.56), darkMetal, CFrame.new(0, 0.015, -0.66))
+addViewPart("RearStock", Vector3.new(0.32, 0.20, 0.42), darkMetal, CFrame.new(0, 0.005, 0.55))
+addViewPart("LowerReceiver", Vector3.new(0.26, 0.12, 0.40), steel, CFrame.new(0, -0.17, 0.02))
+addViewPart("Grip", Vector3.new(0.19, 0.34, 0.22), darkMetal, CFrame.new(0.10, -0.31, 0.19) * CFrame.Angles(math.rad(-9), 0, math.rad(-5)))
+addViewPart("EnergyCell", Vector3.new(0.22, 0.29, 0.25), charcoal, CFrame.new(-0.015, -0.27, -0.18))
+addViewPart("CellWindow", Vector3.new(0.035, 0.16, 0.13), cyan, CFrame.new(-0.137, -0.25, -0.18), Enum.Material.Neon)
+addViewPart("SightBase", Vector3.new(0.16, 0.08, 0.20), darkMetal, CFrame.new(0, 0.28, -0.10))
+addViewPart("SightGlass", Vector3.new(0.12, 0.10, 0.12), cyan, CFrame.new(0, 0.34, -0.10), Enum.Material.Neon)
+addViewPart("SidePanelLeft", Vector3.new(0.045, 0.15, 0.34), steel, CFrame.new(-0.205, 0.015, -0.12))
+addViewPart("SidePanelRight", Vector3.new(0.045, 0.15, 0.34), steel, CFrame.new(0.205, 0.015, -0.12))
+addViewPart("FrontIndicator", Vector3.new(0.08, 0.07, 0.24), cyan, CFrame.new(0, 0.13, -0.74), Enum.Material.Neon)
+addViewPart("MuzzleRing", Vector3.new(0.25, 0.20, 0.09), amber, CFrame.new(0, 0.015, -0.99), Enum.Material.Neon)
 
-viewModel.Parent = workspace.CurrentCamera
+local function addArmClone(character, sourceName, offset)
+    local source = character:FindFirstChild(sourceName)
+    if not source or not source:IsA("BasePart") then
+        return false
+    end
 
-local hipOffset = CFrame.new(0.62, -0.55, -1.25) * CFrame.Angles(math.rad(-2), math.rad(-2), math.rad(-2))
-local aimOffset = CFrame.new(0.02, -0.43, -1.12)
-local sprintOffset = CFrame.new(0.82, -0.78, -1.08) * CFrame.Angles(math.rad(-8), math.rad(-12), math.rad(-18))
-local currentWeaponCFrame
+    local clone = source:Clone()
+    clone.Name = "Viewmodel" .. sourceName:gsub("%s", "")
+    clone.Anchored = true
+    clone.CanCollide = false
+    clone.CanTouch = false
+    clone.CanQuery = false
+    clone.CastShadow = false
+    clone.Massless = true
+    clone.Transparency = 0
+    clone.LocalTransparencyModifier = 0
 
-RunService:BindToRenderStep("ShooterViewmodel", Enum.RenderPriority.Camera.Value + 1, function(deltaTime)
-    local camera = workspace.CurrentCamera
-    if not camera then
+    for _, descendant in ipairs(clone:GetDescendants()) do
+        if descendant:IsA("Script") or descendant:IsA("LocalScript") then
+            descendant:Destroy()
+        end
+    end
+
+    clone.Parent = viewModel
+    table.insert(armParts, {
+        Part = clone,
+        Offset = offset,
+    })
+    return true
+end
+
+local function clearArmClones()
+    for _, entry in ipairs(armParts) do
+        if entry.Part then
+            entry.Part:Destroy()
+        end
+    end
+    table.clear(armParts)
+end
+
+local function rebuildArmClones(character)
+    clearArmClones()
+    if not character then
         return
     end
 
-    if viewModel.Parent ~= camera then
-        viewModel.Parent = camera
+    local hasR15 = character:FindFirstChild("RightHand") ~= nil
+        and character:FindFirstChild("LeftHand") ~= nil
+
+    if hasR15 then
+        -- Clone the player's actual avatar limbs so their hand style and skin tone match.
+        addArmClone(character, "RightUpperArm", CFrame.new(0.45, -0.53, 0.39) * CFrame.Angles(math.rad(8), 0, math.rad(-24)))
+        addArmClone(character, "RightLowerArm", CFrame.new(0.34, -0.43, 0.14) * CFrame.Angles(math.rad(-8), 0, math.rad(-12)))
+        addArmClone(character, "RightHand", CFrame.new(0.23, -0.31, -0.02) * CFrame.Angles(0, 0, math.rad(-8)))
+
+        addArmClone(character, "LeftUpperArm", CFrame.new(-0.47, -0.55, 0.23) * CFrame.Angles(math.rad(8), 0, math.rad(25)))
+        addArmClone(character, "LeftLowerArm", CFrame.new(-0.32, -0.42, -0.19) * CFrame.Angles(math.rad(-8), 0, math.rad(12)))
+        addArmClone(character, "LeftHand", CFrame.new(-0.19, -0.29, -0.48) * CFrame.Angles(0, 0, math.rad(8)))
+    else
+        -- R6 avatars use one arm part per side.
+        addArmClone(character, "Right Arm", CFrame.new(0.34, -0.42, 0.04) * CFrame.Angles(math.rad(8), 0, math.rad(-13)))
+        addArmClone(character, "Left Arm", CFrame.new(-0.33, -0.42, -0.28) * CFrame.Angles(math.rad(-8), 0, math.rad(13)))
+    end
+end
+
+local function prepareCharacterArms(character)
+    task.spawn(function()
+        character:WaitForChild("Humanoid", 10)
+        task.wait(0.15)
+        rebuildArmClones(character)
+    end)
+end
+
+player.CharacterAdded:Connect(prepareCharacterArms)
+if player.Character then
+    prepareCharacterArms(player.Character)
+end
+
+local function drawBullet(startPosition, endPosition)
+    if typeof(startPosition) ~= "Vector3" or typeof(endPosition) ~= "Vector3" then
+        return
+    end
+
+    local travel = endPosition - startPosition
+    if travel.Magnitude < 0.1 then
+        return
+    end
+
+    local direction = travel.Unit
+    local bullet = Instance.new("Part")
+    bullet.Name = "VisualPulseRound"
+    bullet.Shape = Enum.PartType.Ball
+    bullet.Size = Vector3.new(0.10, 0.10, 0.24)
+    bullet.Material = Enum.Material.Neon
+    bullet.Color = amber
+    bullet.Anchored = true
+    bullet.CanCollide = false
+    bullet.CanTouch = false
+    bullet.CanQuery = false
+    bullet.CastShadow = false
+    bullet.CFrame = CFrame.lookAt(startPosition, endPosition)
+
+    local trailStart = Instance.new("Attachment")
+    trailStart.Position = Vector3.new(0, 0, 0.10)
+    trailStart.Parent = bullet
+
+    local trailEnd = Instance.new("Attachment")
+    trailEnd.Position = Vector3.new(0, 0, -0.10)
+    trailEnd.Parent = bullet
+
+    local trail = Instance.new("Trail")
+    trail.Attachment0 = trailStart
+    trail.Attachment1 = trailEnd
+    trail.Color = ColorSequence.new(amber, cyan)
+    trail.Transparency = NumberSequence.new(0.08, 1)
+    trail.Lifetime = 0.09
+    trail.LightEmission = 1
+    trail.FaceCamera = true
+    trail.WidthScale = NumberSequence.new(0.65, 0)
+    trail.Parent = bullet
+
+    bullet.Parent = workspace
+
+    local flash = Instance.new("Part")
+    flash.Name = "MuzzleFlash"
+    flash.Shape = Enum.PartType.Ball
+    flash.Size = Vector3.new(0.10, 0.10, 0.10)
+    flash.Material = Enum.Material.Neon
+    flash.Color = amber
+    flash.Anchored = true
+    flash.CanCollide = false
+    flash.CanTouch = false
+    flash.CanQuery = false
+    flash.CastShadow = false
+    flash.CFrame = CFrame.new(startPosition)
+    flash.Parent = workspace
+
+    local flashTween = TweenService:Create(
+        flash,
+        TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        { Size = Vector3.new(0.34, 0.34, 0.34), Transparency = 1 }
+    )
+    flashTween:Play()
+    Debris:AddItem(flash, 0.12)
+
+    local flightTime = math.clamp(travel.Magnitude / 1800, 0.045, 0.13)
+    local bulletTween = TweenService:Create(
+        bullet,
+        TweenInfo.new(flightTime, Enum.EasingStyle.Linear),
+        { CFrame = CFrame.lookAt(endPosition, endPosition + direction) }
+    )
+    bulletTween:Play()
+    Debris:AddItem(bullet, flightTime + 0.16)
+end
+
+shotFxRemote.OnClientEvent:Connect(function(shooter, serverStart, endPosition)
+    local startPosition = serverStart
+    if shooter == player and muzzleWorldPosition then
+        startPosition = muzzleWorldPosition
+    end
+    drawBullet(startPosition, endPosition)
+end)
+
+local hipOffset = CFrame.new(0.60, -0.50, -1.58) * CFrame.Angles(math.rad(-1), math.rad(-2), math.rad(-2))
+local aimOffset = CFrame.new(0.025, -0.42, -1.58)
+local sprintOffset = CFrame.new(0.72, -0.66, -1.82) * CFrame.Angles(math.rad(-5), math.rad(-5), math.rad(-10))
+
+local camera = workspace.CurrentCamera
+if camera then
+    viewModel.Parent = camera
+end
+
+RunService:BindToRenderStep("ShooterViewmodel", Enum.RenderPriority.Camera.Value + 1, function(deltaTime)
+    local currentCamera = workspace.CurrentCamera
+    if not currentCamera then
+        return
+    end
+
+    if viewModel.Parent ~= currentCamera then
+        viewModel.Parent = currentCamera
     end
 
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     local sprinting = humanoid and humanoid:GetAttribute("IsSprinting") == true
     local targetOffset = if aiming then aimOffset elseif sprinting then sprintOffset else hipOffset
-    local targetCFrame = camera.CFrame * targetOffset
+    local targetCFrame = currentCamera.CFrame * targetOffset
 
-    local alpha = 1 - math.exp(-14 * deltaTime)
+    -- Smooth only the viewmodel. Never write to Camera.CFrame here:
+    -- Roblox's camera controller owns the camera and applying recoil to it caused jitter.
+    local alpha = 1 - math.exp(-18 * deltaTime)
     if currentWeaponCFrame then
         currentWeaponCFrame = currentWeaponCFrame:Lerp(targetCFrame, alpha)
     else
         currentWeaponCFrame = targetCFrame
     end
 
-    recoilKick = math.max(0, recoilKick - deltaTime * 8)
-    camera.CFrame = camera.CFrame * CFrame.Angles(math.rad(recoilKick), 0, 0)
+    recoilAmount = math.max(0, recoilAmount - deltaTime * 11)
+    local recoilOffset = CFrame.new(0, -recoilAmount * 0.006, recoilAmount * 0.018)
+        * CFrame.Angles(math.rad(-recoilAmount * 0.55), 0, 0)
+    local renderedWeaponCFrame = currentWeaponCFrame * recoilOffset
 
-    for _, entry in viewParts do
-        entry.Part.CFrame = currentWeaponCFrame * entry.Offset
+    muzzleWorldPosition = (renderedWeaponCFrame * CFrame.new(0, 0.015, -1.06)).Position
+
+    for _, entry in ipairs(viewParts) do
+        entry.Part.CFrame = renderedWeaponCFrame * entry.Offset
+    end
+
+    for _, entry in ipairs(armParts) do
+        entry.Part.CFrame = renderedWeaponCFrame * entry.Offset
     end
 end)
 
