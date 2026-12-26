@@ -1,27 +1,80 @@
 # Roblox Shooter
 
-A first-person Roblox shooter prototype built with Luau and Rojo.
+A first-person Roblox shooter prototype built with Luau and Rojo: a modern
+industrial training facility, a camera-locked pulse carbine viewmodel, smooth
+movement animation, a restrained HUD and server-authoritative shooting.
 
-## Current prototype
-- Locked first-person camera
-- WASD movement and mouse-look using Roblox's default character controller
-- Hold Shift to sprint
-- Hold Left Ctrl or C to crouch
-- Smooth crouch camera offset and sprint field-of-view feedback
-- Detailed fictional pulse-carbine model with receiver, barrel, rail, vents, energy cell and cloned avatar arms/hands
-- Camera-locked viewmodel with intentional idle sway, movement bob, sprint carry and aim stabilization
-- Layered firing recoil and moving charging-bolt feedback
-- Timed reload sequence: weapon dip, energy-cell release/eject, support-hand reach, cell return and recovery
-- Hold left mouse to fire; the server validates fire cadence, ammo and raycast hits
-- Visible moving pulse-round tracers and muzzle flashes, replicated to other players
-- Right mouse to aim down sights
-- R to reload
-- Server-managed magazine and reserve ammunition
-- Generated modern industrial arena environment with structural columns, service walkways, observation windows, loading bays, storage props, ceiling fixtures, floor guides and spawn point
-- Cool industrial lighting, atmosphere and restrained post-processing
-- Abstract hit-zone and injury-state prototype
+Everything in `src/` is plain Luau synced by Rojo. There are no compiled models
+or binary assets in the repository, so a fresh clone builds the whole game from
+scripts.
+
+## Features
+
+### Movement and camera
+- Locked first-person camera with Roblox's default character controller
+- Hold Shift to sprint, hold Left Ctrl or C to crouch, Space to jump
+- Walk, sprint and crouch speeds solved in one place, blended so state changes
+  never snap
+- Smooth sprint field-of-view widening and aim field-of-view narrowing
+- Spring-damped crouch camera drop instead of a hard camera step
+- Motion-scaled head bob, clamped so it can never throw off aim, and disabled
+  while airborne
+- Impairment state lowers movement speed without fighting the server
+- Crouch drop, bob and FOV all reset cleanly on respawn
+
+### Weapon and viewmodel
+- Detailed pulse-carbine built from 25 parts: receiver, barrel shroud, rail,
+  vents, energy cell, charging bolt and muzzle assembly
+- First-person arms cloned from the player's own avatar limbs so the silhouette
+  matches the character, rigged into the viewmodel with two-bone IK
+- Per-bone IK posing that keeps upper arm, forearm and hand connected instead of
+  drifting apart
+- Blended idle sway, movement bob, sprint carry, aim stabilization and reload
+  pose offsets
+- Layered recoil that recovers instead of snapping back
+- Timed reload choreography: weapon dip, cell release, eject, support-hand
+  reach, cell return and recovery
+- Camera clearance clamp so the weapon cannot clip through the camera
+- Weapon hides on death and resets on respawn
+
+### Combat
+- Hold left mouse to fire; the server validates cadence, ammo and raycast hits
+- Abstract hit zones (head, core, arm, leg) resolved from part names and
+  optional per-part attributes
+- Server-managed magazine and reserve ammunition with validated reload timing
+- Critical bleedout countdown with self-stabilization, plus arm and leg
+  impairment states
+- Cosmetic tracers and muzzle flashes replicated to other players
+- Non-graphic hit confirmation marker
+
+### Environment
+- Generated modern industrial training facility: sealed shell with real door
+  openings, structural columns, roof beams, cable trays and conduit runs
+- Service walkways on both long walls with railings, stair access and deck
+  brackets
+- Observation room behind the east wall with a real glazed window band, console
+  desks and monitor banks
+- West storage room with racking, partition wall and its own security door
+- Three sliding security doors driven by ProximityPrompts, so keyboard, gamepad
+  and touch all work, with server-side distance re-validation
+- Exterior vestibules, cover crates, barrels, pipes, vent ducts with dust
+  emitters, floor lane guides, hazard stripes and signage
+- Cool industrial lighting with ceiling fixtures, warm accent lights,
+  atmosphere, bloom and colour correction
+
+### Interface
+- Weapon status panel with magazine, reserve and a reload progress bar
+- Health and integrity panel that responds to injury state
+- Critical-state banner with a readable countdown and progress bar
+- Impairment chips for arm and leg state
+- Four-tick crosshair that opens with movement and tightens when aiming
+- Abstract hit marker, low-health vignette and controlled state feedback
+- Layout scales with viewport size so panels stay on screen on phones and
+  high-resolution displays
+- Touch controls for fire, aim, reload, stabilize, sprint and crouch
 
 ## Controls
+
 | Input | Action |
 | --- | --- |
 | WASD | Move |
@@ -33,17 +86,58 @@ A first-person Roblox shooter prototype built with Luau and Rojo.
 | Right mouse (hold) | Aim down sights |
 | R | Reload |
 | G | Self-stabilize during critical status |
+| E | Open or close a security door |
 
 ## Setup
+
 1. Install Roblox Studio and Rojo: https://rojo.space/
 2. Clone this repository.
 3. Run `rojo serve default.project.json` from the project folder.
 4. In Roblox Studio, connect the Rojo plugin to the local server.
 5. Press Play to test.
 
-The movement controller is in `src/StarterPlayer/StarterPlayerScripts/Movement.client.lua`.
-The modern industrial environment is generated by `src/ServerScriptService/ModernTrainingFacility.server.lua`.
-The first-person viewmodel, avatar hands, visible shot effects and HUD are in `src/StarterPlayer/StarterPlayerScripts/Client.client.lua`.
-Server-owned ammunition, reloading, raycast hit validation, damage and replicated shot effects are in `src/ServerScriptService/Bootstrap.server.lua`.
+## Project layout
 
-The visible rounds are cosmetic tracers. The server raycast remains authoritative for hits. This is an early prototype and the updated weapon and hand positioning still need to be playtested in Roblox Studio, including multiplayer and respawning. Hit zones are abstract gameplay categories, not anatomical simulation.
+| Path | Purpose |
+| --- | --- |
+| `src/ReplicatedStorage/Shooter/Config.lua` | Single source of truth for tuning values, remote names and asset slots |
+| `src/ReplicatedStorage/Shooter/Spring.lua` | Damped spring used for camera and recoil smoothing |
+| `src/ReplicatedStorage/Shooter/CharacterState.lua` | Pure movement/camera state solver |
+| `src/ReplicatedStorage/Shooter/HitZones.lua` | Pure hit-zone resolution |
+| `src/ReplicatedStorage/Shooter/Validation.lua` | Pure server-side input validation helpers |
+| `src/ReplicatedStorage/Shooter/TwoBone.lua` | Pure two-bone IK solver used by the viewmodel |
+| `src/ServerScriptService/Bootstrap.server.lua` | Remotes, authoritative shooting, ammo, injury and respawn |
+| `src/ServerScriptService/ModernTrainingFacility.server.lua` | Builds the facility, lighting and signage |
+| `src/ServerScriptService/Interactables.server.lua` | Wires security door prompts and animation |
+| `src/StarterPlayer/StarterPlayerScripts/Client.client.lua` | Input, firing intent, ammo mirror, touch controls |
+| `src/StarterPlayer/StarterPlayerScripts/Movement.client.lua` | Movement speeds, FOV, camera bob and crouch drop |
+| `src/StarterPlayer/StarterPlayerScripts/Viewmodel.client.lua` | Weapon viewmodel, arm IK, recoil and reload animation |
+| `src/StarterPlayer/StarterPlayerScripts/HUD.client.lua` | HUD layout and readouts |
+| `src/StarterPlayer/StarterPlayerScripts/Audio.client.lua` | Ambient bed, footsteps and feedback sounds |
+| `tests/run.luau` | Headless tests for the pure modules |
+
+The client owns camera, input, presentation, HUD and local effects. The server
+owns ammunition, reload timing, damage, hit validation and injury state. The two
+sides talk through six validated RemoteEvents and a small set of replicated
+attributes, documented in `docs/ARCHITECTURE.md`.
+
+## Audio
+
+No audio assets ship with this repository. Every sound id in
+`Config.Audio.SoundIds` is an empty string, and the audio system stays silent
+instead of requesting a missing asset. Licensed asset slots, licensing
+requirements and the documentation table to fill in are described in
+`docs/AUDIO.md`.
+
+## Testing status
+
+- All Luau source files compile cleanly with the Luau compiler.
+- 27 headless tests pass for the pure modules (configuration integrity, spring
+  behaviour, movement state solving, hit zones, validation and two-bone IK).
+- Nothing here has been played in Roblox Studio yet. Visual quality, animation
+  feel, camera behaviour, multiplayer, respawning and mobile layout all still
+  need a real Studio playtest. `docs/TESTING.md` lists exactly what is verified,
+  what is not, and how to check it.
+
+Hit zones are abstract gameplay categories, not anatomical simulation. Rounds
+are cosmetic tracers; the server raycast is authoritative for hits.
