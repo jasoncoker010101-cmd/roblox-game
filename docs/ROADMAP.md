@@ -11,6 +11,8 @@
 - [ ] Tune speeds and camera offsets
 - [ ] Add mobile sprint/crouch controls
 - [ ] Add custom movement animations
+- [x] Generate a modern industrial arena environment with lighting and architectural set dressing
+- [ ] Replace environment block geometry with licensed, authored mesh assets after asset/license review
 
 ## Milestone 2 — Weapon foundation
 - [x] Local placeholder first-person weapon model
