@@ -4,6 +4,12 @@ Config.Weapon = {
     Damage = 25,
     Range = 500,
     FireCooldown = 0.18,
+    MagazineSize = 24,
+    ReserveAmmo = 96,
+    ReloadSeconds = 1.8,
+    HipFov = 70,
+    AimFov = 55,
+    SprintFov = 78,
 }
 
 Config.HitZones = {
