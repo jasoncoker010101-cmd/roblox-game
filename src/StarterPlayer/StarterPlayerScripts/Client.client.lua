@@ -58,7 +58,7 @@ end
 
 local function canAct()
     local humanoid = getHumanoid()
-    return humanoid ~= nil and humanoid.Health > 0
+    return player:GetAttribute("Deployed") == true and humanoid ~= nil and humanoid.Health > 0
 end
 
 local function setAiming(enabled)
