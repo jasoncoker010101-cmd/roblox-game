@@ -8,8 +8,10 @@ A first-person Roblox shooter prototype built with Luau and Rojo.
 - Hold Shift to sprint
 - Hold Left Ctrl or C to crouch
 - Smooth crouch camera offset and sprint field-of-view feedback
-- Local placeholder first-person weapon model
-- Hold left mouse to fire; server validates fire cadence, ammo and raycast hits
+- First-person fictional pulse-carbine model with cloned avatar arms and hands
+- Stable viewmodel positioning; recoil moves the weapon model without repeatedly modifying the camera
+- Hold left mouse to fire; the server validates fire cadence, ammo and raycast hits
+- Visible moving pulse-round tracers and muzzle flashes, replicated to other players
 - Right mouse to aim down sights
 - R to reload
 - Server-managed magazine and reserve ammunition
@@ -36,7 +38,7 @@ A first-person Roblox shooter prototype built with Luau and Rojo.
 5. Press Play to test.
 
 The movement controller is in `src/StarterPlayer/StarterPlayerScripts/Movement.client.lua`.
-The placeholder weapon, aim controls and HUD are in `src/StarterPlayer/StarterPlayerScripts/Client.client.lua`.
-Server-owned ammunition, reloading, raycast hit validation and damage are in `src/ServerScriptService/Bootstrap.server.lua`.
+The first-person weapon, avatar hands, visible shot effects and HUD are in `src/StarterPlayer/StarterPlayerScripts/Client.client.lua`.
+Server-owned ammunition, reloading, raycast hit validation, damage and replicated shot effects are in `src/ServerScriptService/Bootstrap.server.lua`.
 
-This is an early prototype. The weapon model is simple placeholder geometry and should be playtested in Roblox Studio, including multiplayer and respawning. Hit zones are abstract gameplay categories, not anatomical simulation.
+The visible rounds are cosmetic tracers. The server raycast remains authoritative for hits. This is an early prototype and the updated weapon and hand positioning still need to be playtested in Roblox Studio, including multiplayer and respawning. Hit zones are abstract gameplay categories, not anatomical simulation.
