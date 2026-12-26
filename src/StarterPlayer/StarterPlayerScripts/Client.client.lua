@@ -300,6 +300,15 @@ addViewPart("SidePanelLeft", Vector3.new(0.045, 0.15, 0.34), steel, CFrame.new(-
 addViewPart("SidePanelRight", Vector3.new(0.045, 0.15, 0.34), steel, CFrame.new(0.205, 0.015, -0.12))
 addViewPart("FrontIndicator", Vector3.new(0.08, 0.07, 0.24), cyan, CFrame.new(0, 0.13, -0.74), Enum.Material.Neon)
 addViewPart("MuzzleRing", Vector3.new(0.25, 0.20, 0.09), amber, CFrame.new(0, 0.015, -0.99), Enum.Material.Neon)
+addViewPart("Barrel", Vector3.new(0.15, 0.14, 0.38), steel, CFrame.new(0, 0.015, -0.82))
+addViewPart("TopRail", Vector3.new(0.12, 0.035, 0.52), darkMetal, CFrame.new(0, 0.255, -0.30))
+addViewPart("RearSight", Vector3.new(0.15, 0.07, 0.08), charcoal, CFrame.new(0, 0.31, 0.12))
+addViewPart("GripInset", Vector3.new(0.035, 0.22, 0.13), steel, CFrame.new(0.202, -0.31, 0.20))
+addViewPart("LeftVentA", Vector3.new(0.025, 0.035, 0.20), cyan, CFrame.new(-0.235, 0.045, -0.25), Enum.Material.Neon)
+addViewPart("LeftVentB", Vector3.new(0.025, 0.035, 0.20), cyan, CFrame.new(-0.235, -0.015, -0.25), Enum.Material.Neon)
+addViewPart("RightVentA", Vector3.new(0.025, 0.035, 0.20), cyan, CFrame.new(0.235, 0.045, -0.25), Enum.Material.Neon)
+addViewPart("RightVentB", Vector3.new(0.025, 0.035, 0.20), cyan, CFrame.new(0.235, -0.015, -0.25), Enum.Material.Neon)
+addViewPart("CellLatch", Vector3.new(0.08, 0.055, 0.12), amber, CFrame.new(0, -0.12, -0.18), Enum.Material.Neon)
 
 local function addArmClone(character, sourceName, offset)
     local source = character:FindFirstChild(sourceName)
@@ -479,6 +488,13 @@ end)
 local hipOffset = CFrame.new(0.60, -0.50, -1.58) * CFrame.Angles(math.rad(-1), math.rad(-2), math.rad(-2))
 local aimOffset = CFrame.new(0.025, -0.42, -1.58)
 local sprintOffset = CFrame.new(0.72, -0.66, -1.82) * CFrame.Angles(math.rad(-5), math.rad(-5), math.rad(-10))
+local animationClock = 0
+local previousReloading = false
+
+local function smooth01(value)
+    local alpha = math.clamp(value, 0, 1)
+    return alpha * alpha * (3 - 2 * alpha)
+end
 
 local camera = workspace.CurrentCamera
 if camera then
@@ -497,46 +513,61 @@ RunService:BindToRenderStep("ShooterViewmodel", Enum.RenderPriority.Camera.Value
 
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local moving = humanoid and humanoid.MoveDirection.Magnitude > 0.05
     local sprinting = humanoid and humanoid:GetAttribute("IsSprinting") == true
+    local moveAmount = if moving then math.clamp(humanoid.MoveDirection.Magnitude, 0, 1) else 0
     local targetOffset = if aiming then aimOffset elseif sprinting then sprintOffset else hipOffset
-    local targetCFrame = currentCamera.CFrame * targetOffset
 
-    -- Keep the weapon locked directly to the camera. Smoothing its world CFrame
-    -- makes it lag behind the camera while walking, so it appears to slide forward
-    -- when backing up and clip into the player when moving forward.
-    -- Recoil is smoothed separately below and does not move the camera.
-    currentWeaponCFrame = targetCFrame
+    -- The base transform stays camera-locked. Only intentional animation offsets
+    -- are layered on top; there is no world-space lag or camera feedback loop.
+    currentWeaponCFrame = currentCamera.CFrame * targetOffset
+    animationClock += deltaTime * (if sprinting then 12 else 8)
 
     recoilAmount = math.max(0, recoilAmount - deltaTime * 11)
     local recoilWeight = math.clamp(recoilAmount / 3.4, 0, 1)
+    local aimScale = if aiming then 0.16 else 1
+    local movementScale = if aiming then 0.18 elseif sprinting then 1.25 else 1
+
+    local bobX = math.sin(animationClock) * 0.018 * moveAmount * movementScale
+    local bobY = math.abs(math.cos(animationClock * 2)) * 0.025 * moveAmount * movementScale
+    local idleSway = math.sin(os.clock() * 1.15) * 0.004
+    local movementOffset = CFrame.new(bobX * aimScale, (bobY + idleSway) * aimScale, 0)
+        * CFrame.Angles(math.rad(-bobY * 18 * aimScale), 0, math.rad(-bobX * 28 * aimScale))
+
     local recoilOffset = CFrame.new(0, -0.035 * recoilWeight, 0.085 * recoilWeight)
         * CFrame.Angles(math.rad(-2.4 * recoilWeight), 0, math.rad(-0.5 * recoilWeight))
 
     local reloadProgress = 0
-    if isReloading then
+    if isReloading and reloadStartedAt > 0 then
         reloadProgress = math.clamp((os.clock() - reloadStartedAt) / Config.Weapon.ReloadSeconds, 0, 1)
     end
+
+    -- Reload phases: lower the rifle, release the cell, reach for it, seat it,
+    -- then return the weapon to its ready position.
+    local lowerPhase = smooth01(reloadProgress / 0.20)
+    local settlePhase = smooth01((reloadProgress - 0.78) / 0.22)
     local reloadDip = math.sin(math.pi * reloadProgress)
     local reloadOffset = CFrame.new(-0.055 * reloadDip, -0.24 * reloadDip, 0.08 * reloadDip)
         * CFrame.Angles(math.rad(15 * reloadDip), math.rad(-10 * reloadDip), math.rad(-16 * reloadDip))
+    local renderedWeaponCFrame = currentWeaponCFrame * movementOffset * reloadOffset * recoilOffset
 
-    local renderedWeaponCFrame = currentWeaponCFrame * reloadOffset * recoilOffset
-
-    -- The energy cell drops out briefly, then slides back into the receiver.
-    local cellOut = math.clamp((reloadProgress - 0.16) / 0.22, 0, 1)
-    cellOut = cellOut * cellOut * (3 - 2 * cellOut)
-    local cellReturn = math.clamp((reloadProgress - 0.62) / 0.20, 0, 1)
-    cellReturn = cellReturn * cellReturn * (3 - 2 * cellReturn)
-    cellOut *= (1 - cellReturn)
+    local cellOut = smooth01((reloadProgress - 0.18) / 0.18)
+    local cellReturn = smooth01((reloadProgress - 0.61) / 0.18)
+    cellOut = cellOut * (1 - cellReturn)
+    local cellOffset = CFrame.new(0.035 * cellOut, -0.42 * cellOut, 0.08 * cellOut)
+        * CFrame.Angles(math.rad(12 * cellOut), 0, math.rad(5 * cellOut))
 
     muzzleWorldPosition = (renderedWeaponCFrame * CFrame.new(0, 0.015, -1.06)).Position
 
     for _, entry in ipairs(viewParts) do
         local partOffset = entry.Offset
-        if entry.Name == "EnergyCell" then
-            partOffset = partOffset * CFrame.new(0, -0.40 * cellOut, 0.06 * cellOut)
+        if entry.Name == "EnergyCell" or entry.Name == "CellWindow" then
+            partOffset = partOffset * cellOffset
+        elseif entry.Name == "CellLatch" then
+            partOffset = partOffset * CFrame.new(0, -0.035 * cellOut, 0)
         elseif entry.Name == "ChargingBolt" then
-            partOffset = partOffset * CFrame.new(0, 0, 0.085 * recoilWeight)
+            local boltTravel = math.max(recoilWeight, lowerPhase * (1 - settlePhase) * 0.25)
+            partOffset = partOffset * CFrame.new(0, 0, 0.085 * boltTravel)
         end
         entry.Part.CFrame = renderedWeaponCFrame * partOffset
     end
@@ -544,12 +575,15 @@ RunService:BindToRenderStep("ShooterViewmodel", Enum.RenderPriority.Camera.Value
     for _, entry in ipairs(armParts) do
         local armOffset = entry.Offset
         local reach = cellOut
-        if entry.SourceName == "LeftHand" then
-            armOffset = armOffset * CFrame.new(0.15 * reach, -0.02 * reach, 0.27 * reach)
+        if entry.SourceName == "LeftUpperArm" then
+            armOffset = armOffset * CFrame.new(0.035 * reach, -0.12 * reach, 0.16 * reach)
         elseif entry.SourceName == "LeftLowerArm" then
-            armOffset = armOffset * CFrame.new(0.07 * reach, -0.015 * reach, 0.13 * reach)
+            armOffset = armOffset * CFrame.new(0.09 * reach, -0.08 * reach, 0.23 * reach)
+        elseif entry.SourceName == "LeftHand" then
+            armOffset = armOffset * CFrame.new(0.18 * reach, -0.14 * reach, 0.34 * reach)
+                * CFrame.Angles(math.rad(-18 * reach), 0, math.rad(12 * reach))
         elseif entry.SourceName == "Left Arm" then
-            armOffset = armOffset * CFrame.new(0.12 * reach, -0.02 * reach, 0.18 * reach)
+            armOffset = armOffset * CFrame.new(0.14 * reach, -0.10 * reach, 0.24 * reach)
         end
         entry.Part.CFrame = renderedWeaponCFrame * armOffset
     end
